@@ -1,0 +1,26 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "@timestamp": {"type": "date"},
+    "run_id": {"type": "keyword"},
+    "event_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "engagement_id": {"type": "keyword"},
+    "stage": {"type": "keyword"},
+    "event": {"type": "keyword"},
+    "status": {"type": "keyword"},
+    "variant": {"type": "keyword"},
+    "model_provider": {"type": "keyword"},
+    "model_id": {"type": "keyword"},
+    "prompt_version": {"type": "keyword"},
+    "code_revision": {"type": "keyword"},
+    "input_tokens": {"type": "long"},
+    "output_tokens": {"type": "long"},
+    "latency_ms": {"type": "long"},
+    "error_type": {"type": "keyword"},
+    "message": {"type": "text"},
+    "detail": {"type": "object", "enabled": false},
+    "synthetic": {"type": "boolean"}
+  }
+}

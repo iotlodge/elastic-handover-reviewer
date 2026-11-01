@@ -1,0 +1,20 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "knowledge_id": {"type": "keyword"},
+    "version": {"type": "integer"},
+    "version_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "title": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
+    "content": {"type": "text", "fields": {"english": {"type": "text", "analyzer": "english"}}},
+    "content_hash": {"type": "keyword"},
+    "tags": {"type": "keyword"},
+    "status": {"type": "keyword"},
+    "derived_from": {"type": "keyword"},
+    "approved_by": {"type": "keyword"},
+    "approved_at": {"type": "date"},
+    "review_at": {"type": "date"},
+    "expires_at": {"type": "date"},
+    "synthetic": {"type": "boolean"}
+  }
+}

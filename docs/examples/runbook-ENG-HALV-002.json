@@ -1,0 +1,12 @@
+{
+  "artifact_id": "ENG-HALV-002-RUN",
+  "evidence_type": "operational_runbook",
+  "authority": "authoritative",
+  "title": "Operational runbook - halv-obs-prod",
+  "content": "# Operational runbook - halv-obs-prod\n\n## Routine operations\nDaily: check cluster health and shard allocation. Weekly: review ILM errors and disk watermarks.\n\n## Snapshot and restore\nSnapshots to the customer repository every 6 hours; restore procedure tested during acceptance.\n\n## Review\nReviewed with cust-halv-ops-lead on 2026-06-28.\n",
+  "effective_at": "2026-06-28T10:00:00Z",
+  "facts": [
+    {"key": "reviewed", "boolean": true},
+    {"key": "reviewer_id", "keyword": "cust-halv-ops-lead"}
+  ]
+}

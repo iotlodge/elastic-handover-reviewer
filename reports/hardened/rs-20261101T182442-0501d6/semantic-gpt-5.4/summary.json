@@ -1,0 +1,51 @@
+{
+  "delivered": {
+    "claims": 505,
+    "scored": 505,
+    "supported_2": 330,
+    "partial_1": 147,
+    "unsupported_0": 28,
+    "unverifiable_citation": 0,
+    "mean_score": 1.598,
+    "pct_fully_supported": 65.3
+  },
+  "removed": {
+    "claims": 36,
+    "scored": 36,
+    "supported_2": 8,
+    "partial_1": 22,
+    "unsupported_0": 6,
+    "unverifiable_citation": 0,
+    "mean_score": 1.056,
+    "pct_fully_supported": 22.2
+  },
+  "removed_by_reason": {
+    "critic_overstated": {
+      "claims": 5,
+      "scored": 5,
+      "supported_2": 1,
+      "partial_1": 3,
+      "unsupported_0": 1,
+      "unverifiable_citation": 0,
+      "mean_score": 1.0,
+      "pct_fully_supported": 20.0
+    },
+    "critic_unsupported": {
+      "claims": 31,
+      "scored": 31,
+      "supported_2": 7,
+      "partial_1": 19,
+      "unsupported_0": 5,
+      "unverifiable_citation": 0,
+      "mean_score": 1.065,
+      "pct_fully_supported": 22.6
+    }
+  },
+  "run_set_id": "rs-20261101T182442-0501d6",
+  "variant": "hardened",
+  "judge_model": "gpt-5.4-2026-03-05",
+  "judge_prompt": "judge.v1@sha256:fa40184a8276",
+  "recorded_at": "2026-11-01T19:06:56.533586+00:00",
+  "judge_cost_usd": 1.0184,
+  "judge_calls": 24
+}

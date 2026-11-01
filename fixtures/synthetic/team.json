@@ -1,0 +1,120 @@
+{
+  "teams": [
+    {
+      "team_id": "T-PSE-1",
+      "name": "PS Search Delivery - North (synthetic)"
+    },
+    {
+      "team_id": "T-PSE-2",
+      "name": "PS Observability Delivery - South (synthetic)"
+    }
+  ],
+  "customers": [
+    {
+      "customer_id": "C-HALV",
+      "team_id": "T-PSE-1",
+      "name": "Halvorsen Freight (fictional)"
+    },
+    {
+      "customer_id": "C-BRWT",
+      "team_id": "T-PSE-1",
+      "name": "Brightwater Health Analytics (fictional)"
+    },
+    {
+      "customer_id": "C-KEST",
+      "team_id": "T-PSE-1",
+      "name": "Kestrel Outdoor Retail (fictional)"
+    },
+    {
+      "customer_id": "C-ORIO",
+      "team_id": "T-PSE-2",
+      "name": "Orion Municipal Services (fictional)"
+    }
+  ],
+  "users": [
+    {
+      "user_id": "u-ada",
+      "display_name": "Ada Quinlan",
+      "roles": [
+        "consultant"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": [
+        "C-HALV",
+        "C-BRWT",
+        "C-KEST"
+      ]
+    },
+    {
+      "user_id": "u-rui",
+      "display_name": "Rui Okafor",
+      "roles": [
+        "consultant"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": [
+        "C-HALV",
+        "C-BRWT"
+      ]
+    },
+    {
+      "user_id": "u-mara",
+      "display_name": "Mara Lindqvist",
+      "roles": [
+        "delivery_lead"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": [
+        "C-HALV",
+        "C-BRWT",
+        "C-KEST"
+      ]
+    },
+    {
+      "user_id": "u-tomas",
+      "display_name": "Tomas Ferreira",
+      "roles": [
+        "consultant",
+        "delivery_lead"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": [
+        "C-HALV",
+        "C-BRWT",
+        "C-KEST"
+      ]
+    },
+    {
+      "user_id": "u-ines",
+      "display_name": "Ines Varga",
+      "roles": [
+        "knowledge_curator"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": []
+    },
+    {
+      "user_id": "u-sol",
+      "display_name": "Sol Mbeki",
+      "roles": [
+        "maintainer"
+      ],
+      "team_id": "T-PSE-1",
+      "customer_ids": []
+    },
+    {
+      "user_id": "u-kai",
+      "display_name": "Kai Brennan",
+      "roles": [
+        "consultant",
+        "delivery_lead",
+        "knowledge_curator"
+      ],
+      "team_id": "T-PSE-2",
+      "customer_ids": [
+        "C-ORIO"
+      ]
+    }
+  ],
+  "synthetic": true
+}

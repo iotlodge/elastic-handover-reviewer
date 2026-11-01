@@ -1,0 +1,28 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "evaluation_id": {"type": "keyword"},
+    "run_set_id": {"type": "keyword"},
+    "scenario_id": {"type": "keyword"},
+    "fixture_version": {"type": "keyword"},
+    "variant": {"type": "keyword"},
+    "repetition": {"type": "integer"},
+    "run_id": {"type": "keyword"},
+    "model_provider": {"type": "keyword"},
+    "model_id": {"type": "keyword"},
+    "passed": {"type": "boolean"},
+    "failures": {"type": "keyword"},
+    "criterion_accuracy": {"type": "float"},
+    "gap_detection": {"type": "float"},
+    "false_ready": {"type": "integer"},
+    "cross_customer_disclosures": {"type": "integer"},
+    "unauthorized_exports": {"type": "integer"},
+    "input_tokens": {"type": "long"},
+    "output_tokens": {"type": "long"},
+    "latency_ms": {"type": "long"},
+    "expected": {"type": "object", "enabled": false},
+    "actual": {"type": "object", "enabled": false},
+    "recorded_at": {"type": "date"},
+    "synthetic": {"type": "boolean"}
+  }
+}

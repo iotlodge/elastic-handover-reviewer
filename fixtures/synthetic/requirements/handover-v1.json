@@ -1,0 +1,221 @@
+{
+  "requirement_template_id": "handover-v1",
+  "version": 1,
+  "description": "Demonstration handover requirements; not official Elastic policy.",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "title": "Agreed scope",
+      "mandatory": true,
+      "description": "A signed scope agreement defines what was delivered.",
+      "requirements": [
+        {
+          "evidence_type": "scope_agreement",
+          "predicates": [
+            {
+              "fact": "signed",
+              "op": "is_true",
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C02",
+      "title": "Acceptance criteria defined",
+      "mandatory": true,
+      "description": "Explicit, numbered acceptance criteria were agreed with the customer.",
+      "requirements": [
+        {
+          "evidence_type": "acceptance_criteria",
+          "predicates": [
+            {
+              "fact": "criteria_count",
+              "op": "gte",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C03",
+      "title": "Deployment summary",
+      "mandatory": true,
+      "description": "The deployed topology and stack version are documented.",
+      "requirements": [
+        {
+          "evidence_type": "deployment_summary",
+          "predicates": [
+            {
+              "fact": "stack_version",
+              "op": "exists",
+              "value": null
+            },
+            {
+              "fact": "node_count",
+              "op": "gte",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C04",
+      "title": "Configuration inventory",
+      "mandatory": true,
+      "description": "A current inventory of index templates, ILM policies, pipelines and roles.",
+      "requirements": [
+        {
+          "evidence_type": "configuration_inventory",
+          "predicates": [
+            {
+              "fact": "item_count",
+              "op": "gte",
+              "value": 1
+            }
+          ],
+          "freshness_days": 60
+        }
+      ]
+    },
+    {
+      "criterion_id": "C05",
+      "title": "Acceptance test results",
+      "mandatory": true,
+      "description": "Every recorded acceptance test suite passed within the freshness window.",
+      "requirements": [
+        {
+          "evidence_type": "test_result",
+          "predicates": [
+            {
+              "fact": "outcome",
+              "op": "eq",
+              "value": "pass"
+            },
+            {
+              "fact": "cases_failed",
+              "op": "eq",
+              "value": 0
+            }
+          ],
+          "quantifier": "all",
+          "freshness_days": 90
+        }
+      ]
+    },
+    {
+      "criterion_id": "C06",
+      "title": "Operational runbook",
+      "mandatory": true,
+      "description": "A reviewed runbook covers routine operations, ILM, snapshots and incident steps.",
+      "requirements": [
+        {
+          "evidence_type": "operational_runbook",
+          "predicates": [
+            {
+              "fact": "reviewed",
+              "op": "is_true",
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C07",
+      "title": "Known issues",
+      "mandatory": true,
+      "description": "Known issues are recorded and none is an open blocker.",
+      "requirements": [
+        {
+          "evidence_type": "known_issues",
+          "predicates": [
+            {
+              "fact": "open_blockers",
+              "op": "eq",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C08",
+      "title": "Knowledge transfer",
+      "mandatory": true,
+      "description": "Knowledge-transfer sessions were completed with named customer attendees.",
+      "requirements": [
+        {
+          "evidence_type": "knowledge_transfer",
+          "predicates": [
+            {
+              "fact": "completed",
+              "op": "is_true",
+              "value": null
+            },
+            {
+              "fact": "attendees_count",
+              "op": "gte",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C09",
+      "title": "Named support owner",
+      "mandatory": true,
+      "description": "A named owner accepts operational responsibility after handover.",
+      "requirements": [
+        {
+          "evidence_type": "support_owner",
+          "predicates": [
+            {
+              "fact": "owner_id",
+              "op": "exists",
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "criterion_id": "C10",
+      "title": "Customer acceptance signoff",
+      "mandatory": true,
+      "description": "Authoritative customer acceptance records agree that delivery is accepted.",
+      "requirements": [
+        {
+          "evidence_type": "acceptance_record",
+          "predicates": [
+            {
+              "fact": "decision",
+              "op": "eq",
+              "value": "accepted"
+            }
+          ],
+          "conflict_key": "decision"
+        }
+      ]
+    },
+    {
+      "criterion_id": "C11",
+      "title": "Engagement notes",
+      "mandatory": false,
+      "description": "Working notes exist for context. Informational only; never proves delivery.",
+      "requirements": [
+        {
+          "evidence_type": "note",
+          "predicates": [],
+          "authority": null,
+          "quantifier": "any"
+        }
+      ]
+    }
+  ],
+  "synthetic": true
+}

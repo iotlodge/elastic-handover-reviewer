@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ engagement.engagement_id }}{% endblock %}
+{% block body %}
+<p><a href="/">← Engagements</a></p>
+<h1>{{ engagement.name }}</h1>
+<p><small>{{ engagement.engagement_id }} · {{ engagement.customer_id }} · requirements {{ engagement.requirement_set_id }} v{{ engagement.requirement_version }} · policy {{ engagement.policy_id }} v{{ engagement.policy_version }}</small></p>
+<div class="card">
+  <h2>Request assessment</h2>
+  <form hx-post="/engagements/{{ engagement.engagement_id }}/assessments" hx-target="#progress" hx-swap="innerHTML">
+    <label><input type="radio" name="variant" value="hardened" checked> <strong>Hardened</strong>: evidence gate, critic, validation, one repair, human approval</label><br>
+    <label><input type="radio" name="variant" value="baseline"> Baseline: one model call, comparison only</label>
+    <p><label>Independent critic for this run:
+      <select name="critic">{% for c in critics %}<option value="{{ c }}" {% if c == default_critic %}selected{% endif %}>{{ c }}{% if c == "gpt-5.4-nano" %} (default, cheapest){% elif c == "gpt-5.4-mini" %} (more accurate, about 4x the critic cost){% endif %}</option>{% endfor %}</select>
+    </label></p>
+    <p><small>Assessor <code>{{ model }}</code>. Every result starts as an internal draft.</small></p>
+    <button>Run assessment</button>
+  </form>
+  <div id="progress"></div>
+</div>
+<h2>Assessment history</h2>
+<table>
+  <thead><tr><th>Assessment</th><th>Rev</th><th>Readiness</th><th>Lifecycle</th><th>Submitted by</th><th>Created</th></tr></thead>
+  <tbody>
+  {% for a in assessments %}
+  <tr><td><a href="/engagements/{{ engagement.engagement_id }}/assessments/{{ a.assessment_id }}">{{ a.assessment_id }}</a></td><td>{{ a.revision }}</td>
+      <td><span class="pill r-{{ a.readiness }}">{{ a.readiness }}</span></td><td><span class="pill l">{{ a.lifecycle }}</span></td>
+      <td>{{ a.submitted_by }}</td><td>{{ a.created_at[:19] }}</td></tr>
+  {% else %}<tr><td colspan="6"><small>No assessments yet.</small></td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

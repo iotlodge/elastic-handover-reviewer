@@ -1,0 +1,32 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "assessment_id": {"type": "keyword"},
+    "revision": {"type": "integer"},
+    "run_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "engagement_id": {"type": "keyword"},
+    "readiness": {"type": "keyword"},
+    "lifecycle": {"type": "keyword"},
+    "manifest_hash": {"type": "keyword"},
+    "policy_id": {"type": "keyword"},
+    "policy_version": {"type": "keyword"},
+    "requirement_version": {"type": "integer"},
+    "output_revision": {"type": "integer"},
+    "output_hash": {"type": "keyword"},
+    "submitted_by": {"type": "keyword"},
+    "created_at": {"type": "date"},
+    "updated_at": {"type": "date"},
+    "criteria": {
+      "type": "nested",
+      "properties": {
+        "criterion_id": {"type": "keyword"},
+        "mandatory": {"type": "boolean"},
+        "status": {"type": "keyword"}
+      }
+    },
+    "payload": {"type": "object", "enabled": false},
+    "synthetic": {"type": "boolean"}
+  }
+}

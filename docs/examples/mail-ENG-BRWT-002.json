@@ -1,0 +1,9 @@
+{
+  "artifact_id": "ENG-BRWT-002-MAIL",
+  "evidence_type": "note",
+  "authority": "informal",
+  "title": "Customer QA lead email - facet count re-test passed",
+  "content": "# Customer QA lead email - facet count re-test passed\n\n## Pasted text\nRe-test of catalogue facet counts completed; both previously failing cases now match the source system. I withdraw my rejection.\n",
+  "effective_at": "2026-06-29T09:00:00Z",
+  "facts": [{"key": "topic", "keyword": "acceptance-retest"}]
+}

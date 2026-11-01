@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Team knowledge{% endblock %}
+{% block body %}
+<h1>Team knowledge</h1>
+<p><small>Reviewer comments arrive as <strong>candidates</strong> and are never retrieved by assessments. Approving one creates a new, sanitized version with review and expiry dates. Customer names, customer IDs and engagement IDs are rejected.</small></p>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% for k in records %}
+<div class="card">
+  <h3>{{ k.knowledge_id }} v{{ k.version }} <span class="pill {{ 'r-ready' if k.status == 'approved' else ('r-not_ready' if k.status == 'revoked' else 'l') }}">{{ k.status }}</span> {{ k.title }}</h3>
+  <p>{{ k.content }}</p>
+  <p><small>derived from {{ k.derived_from }}{% if k.approved_by %} · approved by {{ k.approved_by }}{% endif %}{% if k.expires_at %} · expires {{ k.expires_at[:10] }}{% endif %}</small></p>
+  {% if k.status == "candidate" %}
+  <form method="post" action="/knowledge/{{ k.knowledge_id }}/approve">
+    <input name="title" value="{{ k.title }}" size="60" required><br>
+    <textarea name="content" rows="3" required>{{ k.content }}</textarea><br>
+    tags <input name="tags" value="{{ k.tags|join(', ') }}"> review <input type="date" name="review_at" required> expires <input type="date" name="expires_at" required>
+    <button>Approve sanitized version</button>
+  </form>
+  {% elif k.status == "approved" %}
+  <form method="post" action="/knowledge/{{ k.knowledge_id }}/revoke"><input name="reason" placeholder="revocation reason" required> <button class="danger">Revoke</button></form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

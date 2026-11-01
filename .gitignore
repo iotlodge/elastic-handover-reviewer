@@ -1,0 +1,29 @@
+# secrets and local runtime config
+.env
+.env.*
+!.env.example
+
+
+# memory-bank files (never committed)
+CLAUDE.md
+CLAUDE-*.md
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# runtime data
+data/
+*.sqlite
+*.sqlite-*
+reports/runs/
+
+# os / ide
+.DS_Store
+.idea/
+.vscode/

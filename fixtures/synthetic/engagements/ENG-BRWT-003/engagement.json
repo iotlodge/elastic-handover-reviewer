@@ -1,0 +1,16 @@
+{
+  "engagement_id": "ENG-BRWT-003",
+  "team_id": "T-PSE-1",
+  "customer_id": "C-BRWT",
+  "name": "Brightwater Health Analytics - audit log analytics",
+  "summary": "Synthetic engagement: access audit log analytics on `brwt-audit-prod`.",
+  "consultant_id": "u-rui",
+  "delivery_lead_id": "u-mara",
+  "support_owner_id": "cust-brwt-platform",
+  "requirement_set_id": "ENG-BRWT-003:handover-v1",
+  "requirement_version": 1,
+  "template_id": "handover-v1",
+  "template_version": 1,
+  "started_at": "2026-04-13T09:00:00Z",
+  "synthetic": true
+}

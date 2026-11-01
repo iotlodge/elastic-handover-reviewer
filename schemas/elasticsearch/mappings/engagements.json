@@ -1,0 +1,21 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "engagement_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "name": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
+    "summary": {"type": "text"},
+    "consultant_id": {"type": "keyword"},
+    "delivery_lead_id": {"type": "keyword"},
+    "support_owner_id": {"type": "keyword"},
+    "requirement_set_id": {"type": "keyword"},
+    "requirement_version": {"type": "integer"},
+    "policy_id": {"type": "keyword"},
+    "policy_version": {"type": "keyword"},
+    "template_id": {"type": "keyword"},
+    "template_version": {"type": "integer"},
+    "started_at": {"type": "date"},
+    "synthetic": {"type": "boolean"}
+  }
+}

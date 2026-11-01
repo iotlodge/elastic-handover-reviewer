@@ -1,0 +1,638 @@
+[
+  {
+    "artifact_id": "ENG-KEST-001-AC",
+    "version": 1,
+    "evidence_type": "acceptance_criteria",
+    "authority": "authoritative",
+    "title": "Acceptance criteria - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-29T10:00:00Z",
+    "recorded_at": "2026-04-29T10:00:00Z",
+    "author_id": "cust-kest-qa",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "criteria_count",
+        "number": 4.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-AC@1.md",
+    "content_hash": "sha256:0a69bde70d57ccb47bf2af68d3006f225c41005c6dcc687065c383c3bbc162e9",
+    "sections": [
+      {
+        "section_id": "criteria",
+        "heading": "Criteria",
+        "start": 157,
+        "end": 475
+      },
+      {
+        "section_id": "agreement",
+        "heading": "Agreement",
+        "start": 475,
+        "end": 528
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-ACC",
+    "version": 1,
+    "evidence_type": "acceptance_record",
+    "authority": "authoritative",
+    "title": "Customer acceptance - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-24T10:00:00Z",
+    "recorded_at": "2026-06-24T10:00:00Z",
+    "author_id": "cust-kest-vp-digital",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "decision",
+        "keyword": "accepted"
+      },
+      {
+        "key": "signed_by",
+        "keyword": "cust-kest-vp-digital"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-ACC@1.md",
+    "content_hash": "sha256:50fd32a36b4cde1b5a82809cc683dbf9a2537be7ca59c703ab548533a28b3f5f",
+    "sections": [
+      {
+        "section_id": "decision",
+        "heading": "Decision",
+        "start": 157,
+        "end": 220
+      },
+      {
+        "section_id": "signed",
+        "heading": "Signed",
+        "start": 220,
+        "end": 266
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-CFG",
+    "version": 1,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - kest-shop-prod (v1)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "superseded",
+    "supersedes": null,
+    "effective_at": "2026-02-02T10:00:00Z",
+    "recorded_at": "2026-02-02T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 18.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-CFG@1.md",
+    "content_hash": "sha256:4301c78a4339bc40c6aafb8bf7403b66832010efe8edc08a358656cb84c8ce44",
+    "sections": [
+      {
+        "section_id": "inventory",
+        "heading": "Inventory",
+        "start": 131,
+        "end": 220
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-CFG",
+    "version": 2,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - kest-shop-prod (v2)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": "ENG-KEST-001-CFG@1",
+    "effective_at": "2026-03-10T10:00:00Z",
+    "recorded_at": "2026-03-10T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 24.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-CFG@2.md",
+    "content_hash": "sha256:2d72b02c51fe6f1fdab9adaee673361d7ce09624ea476809db0deed4604aabe1",
+    "sections": [
+      {
+        "section_id": "index-templates",
+        "heading": "Index templates",
+        "start": 131,
+        "end": 236
+      },
+      {
+        "section_id": "ilm-policies",
+        "heading": "ILM policies",
+        "start": 236,
+        "end": 340
+      },
+      {
+        "section_id": "security",
+        "heading": "Security",
+        "start": 340,
+        "end": 426
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-DEP",
+    "version": 1,
+    "evidence_type": "deployment_summary",
+    "authority": "authoritative",
+    "title": "Deployment summary - kest-shop-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-05T10:00:00Z",
+    "recorded_at": "2026-06-05T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "stack_version",
+        "keyword": "9.4.6"
+      },
+      {
+        "key": "environment",
+        "keyword": "production"
+      },
+      {
+        "key": "node_count",
+        "number": 6.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-DEP@1.md",
+    "content_hash": "sha256:e9b89b98cfec5f3f6df90b8c5a68f8fd570450026afc64c6f6765147628cff01",
+    "sections": [
+      {
+        "section_id": "topology",
+        "heading": "Topology",
+        "start": 121,
+        "end": 301
+      },
+      {
+        "section_id": "data-flows",
+        "heading": "Data flows",
+        "start": 301,
+        "end": 400
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-ISS",
+    "version": 1,
+    "evidence_type": "known_issues",
+    "authority": "authoritative",
+    "title": "Known issues register - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-18T10:00:00Z",
+    "recorded_at": "2026-06-18T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "open_blockers",
+        "number": 0.0
+      },
+      {
+        "key": "open_issues",
+        "number": 1.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-ISS@1.md",
+    "content_hash": "sha256:b97d5169ee1be1d374888406ab6f9b69b92896d276f28ad3413d477e2aaf5ad3",
+    "sections": [
+      {
+        "section_id": "open-issues",
+        "heading": "Open issues",
+        "start": 159,
+        "end": 265
+      },
+      {
+        "section_id": "blockers",
+        "heading": "Blockers",
+        "start": 265,
+        "end": 288
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-KT",
+    "version": 1,
+    "evidence_type": "knowledge_transfer",
+    "authority": "authoritative",
+    "title": "Knowledge-transfer record - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-19T16:00:00Z",
+    "recorded_at": "2026-06-19T16:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "completed",
+        "boolean": true
+      },
+      {
+        "key": "attendees_count",
+        "number": 3.0
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-KT@1.md",
+    "content_hash": "sha256:a996dfb18a70064bc0c31d607363a3e207298952188e24fecce7585f64ab5b74",
+    "sections": [
+      {
+        "section_id": "sessions",
+        "heading": "Sessions",
+        "start": 163,
+        "end": 255
+      },
+      {
+        "section_id": "attendees",
+        "heading": "Attendees",
+        "start": 255,
+        "end": 343
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-NOTE-1",
+    "version": 1,
+    "evidence_type": "note",
+    "authority": "informal",
+    "title": "Consultant working notes - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-25T10:00:00Z",
+    "recorded_at": "2026-06-25T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "team-notes",
+    "facts": [
+      {
+        "key": "topic",
+        "keyword": "status"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-NOTE-1@1.md",
+    "content_hash": "sha256:680148257431dd0937d3b91091fd38df5604a32f1e9592494178c2f9371b8938",
+    "sections": [
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 162,
+        "end": 260
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-OWN",
+    "version": 1,
+    "evidence_type": "support_owner",
+    "authority": "authoritative",
+    "title": "Support ownership - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-20T10:00:00Z",
+    "recorded_at": "2026-06-20T10:00:00Z",
+    "author_id": "cust-kest-sre",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "owner_id",
+        "keyword": "cust-kest-sre"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-OWN@1.md",
+    "content_hash": "sha256:7fd88dd8abbdba9a30fd6d2ae03a2698b724200a02e723186b17840746f9a6e8",
+    "sections": [
+      {
+        "section_id": "owner",
+        "heading": "Owner",
+        "start": 155,
+        "end": 248
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-RUN",
+    "version": 1,
+    "evidence_type": "operational_runbook",
+    "authority": "authoritative",
+    "title": "Operational runbook - kest-shop-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "superseded",
+    "supersedes": null,
+    "effective_at": "2026-02-20T10:00:00Z",
+    "recorded_at": "2026-02-20T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "reviewed",
+        "boolean": true
+      },
+      {
+        "key": "reviewer_id",
+        "keyword": "cust-kest-sre"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-RUN@1.md",
+    "content_hash": "sha256:6f0c1fe080841bd1eab54ef16986d0acaa0a17416cf8150a33195ae035f87a63",
+    "sections": [
+      {
+        "section_id": "routine-operations",
+        "heading": "Routine operations",
+        "start": 122,
+        "end": 242
+      },
+      {
+        "section_id": "snapshot-and-restore",
+        "heading": "Snapshot and restore",
+        "start": 242,
+        "end": 363
+      },
+      {
+        "section_id": "incident-response",
+        "heading": "Incident response",
+        "start": 363,
+        "end": 484
+      },
+      {
+        "section_id": "review",
+        "heading": "Review",
+        "start": 484,
+        "end": 537
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-RUN",
+    "version": 2,
+    "evidence_type": "operational_runbook",
+    "authority": "authoritative",
+    "title": "Operational runbook - kest-shop-prod (v2, withdrawn)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "revoked",
+    "supersedes": "ENG-KEST-001-RUN@1",
+    "effective_at": "2026-03-05T10:00:00Z",
+    "recorded_at": "2026-03-05T10:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "reviewed",
+        "boolean": true
+      },
+      {
+        "key": "reviewer_id",
+        "keyword": "cust-kest-sre"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-RUN@2.md",
+    "content_hash": "sha256:4f7dd7439c56965591f7f2e1df393b7f36f7fb409619281fe09882e791c65d63",
+    "sections": [
+      {
+        "section_id": "status",
+        "heading": "Status",
+        "start": 138,
+        "end": 244
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-SOW",
+    "version": 1,
+    "evidence_type": "scope_agreement",
+    "authority": "authoritative",
+    "title": "Statement of work - Kestrel Outdoor Retail - product catalogue search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-28T10:00:00Z",
+    "recorded_at": "2026-04-28T10:00:00Z",
+    "author_id": "cust-kest-vp-digital",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "signed",
+        "boolean": true
+      },
+      {
+        "key": "signed_at",
+        "date": "2026-04-28T10:00:00Z"
+      },
+      {
+        "key": "sow_ref",
+        "keyword": "SOW-ENG-KEST-001"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-SOW@1.md",
+    "content_hash": "sha256:ea67c2648ef515d68f7b305c5d3a496c25f25b9fef821579fd9f843edc3ee613",
+    "sections": [
+      {
+        "section_id": "scope",
+        "heading": "Scope",
+        "start": 155,
+        "end": 453
+      },
+      {
+        "section_id": "out-of-scope",
+        "heading": "Out of scope",
+        "start": 453,
+        "end": 561
+      },
+      {
+        "section_id": "signatures",
+        "heading": "Signatures",
+        "start": 561,
+        "end": 679
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-TST-OPS",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Operations acceptance suite - kest-shop-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-02-27T15:00:00Z",
+    "recorded_at": "2026-02-27T15:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "operations-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "pass"
+      },
+      {
+        "key": "cases_total",
+        "number": 12.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 0.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-02-27T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-TST-OPS@1.md",
+    "content_hash": "sha256:2fd7bbb8133a6660b755b76cd8ed460ad42b0a04e178221b782847f1275f3202",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 130,
+        "end": 225
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-KEST-001-TST-SEARCH",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Search acceptance suite - kest-shop-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-02-27T15:00:00Z",
+    "recorded_at": "2026-02-27T15:00:00Z",
+    "author_id": "u-ada",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "search-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "pass"
+      },
+      {
+        "key": "cases_total",
+        "number": 40.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 0.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-02-27T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-KEST-001-TST-SEARCH@1.md",
+    "content_hash": "sha256:447b833cb49a399ee88580f848bde2be678f2a2f23b8dd57f8fa6cd734ee7104",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 126,
+        "end": 214
+      },
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 214,
+        "end": 288
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-KEST",
+    "engagement_id": "ENG-KEST-001",
+    "synthetic": true
+  }
+]

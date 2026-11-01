@@ -1,0 +1,44 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "artifact_id": {"type": "keyword"},
+    "version": {"type": "integer"},
+    "version_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "engagement_id": {"type": "keyword"},
+    "evidence_type": {"type": "keyword"},
+    "authority": {"type": "keyword"},
+    "title": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
+    "content_format": {"type": "keyword"},
+    "content": {"type": "text", "analyzer": "standard", "fields": {"english": {"type": "text", "analyzer": "english"}}},
+    "content_hash": {"type": "keyword"},
+    "availability": {"type": "keyword"},
+    "status": {"type": "keyword"},
+    "supersedes": {"type": "keyword"},
+    "effective_at": {"type": "date"},
+    "recorded_at": {"type": "date"},
+    "author_id": {"type": "keyword"},
+    "source_system": {"type": "keyword"},
+    "sections": {
+      "type": "nested",
+      "properties": {
+        "section_id": {"type": "keyword"},
+        "heading": {"type": "text"},
+        "start": {"type": "integer"},
+        "end": {"type": "integer"}
+      }
+    },
+    "facts": {
+      "type": "nested",
+      "properties": {
+        "key": {"type": "keyword"},
+        "keyword": {"type": "keyword"},
+        "number": {"type": "double"},
+        "boolean": {"type": "boolean"},
+        "date": {"type": "date"}
+      }
+    },
+    "synthetic": {"type": "boolean"}
+  }
+}

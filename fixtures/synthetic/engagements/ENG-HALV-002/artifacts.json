@@ -1,0 +1,542 @@
+[
+  {
+    "artifact_id": "ENG-HALV-002-AC",
+    "version": 1,
+    "evidence_type": "acceptance_criteria",
+    "authority": "authoritative",
+    "title": "Acceptance criteria - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-29T10:00:00Z",
+    "recorded_at": "2026-04-29T10:00:00Z",
+    "author_id": "cust-halv-qa",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "criteria_count",
+        "number": 4.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-AC@1.md",
+    "content_hash": "sha256:642cc69bb10b8814d629143cf75fff476a32095f003b5ed40def8172ded8cef0",
+    "sections": [
+      {
+        "section_id": "criteria",
+        "heading": "Criteria",
+        "start": 151,
+        "end": 468
+      },
+      {
+        "section_id": "agreement",
+        "heading": "Agreement",
+        "start": 468,
+        "end": 521
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-ACC",
+    "version": 1,
+    "evidence_type": "acceptance_record",
+    "authority": "authoritative",
+    "title": "Customer acceptance - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-24T10:00:00Z",
+    "recorded_at": "2026-06-24T10:00:00Z",
+    "author_id": "cust-halv-sponsor",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "decision",
+        "keyword": "accepted"
+      },
+      {
+        "key": "signed_by",
+        "keyword": "cust-halv-sponsor"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-ACC@1.md",
+    "content_hash": "sha256:58c5094317731e2ed1a78baf2352a0d0081bda62c7bf48236df423721f39c5e0",
+    "sections": [
+      {
+        "section_id": "decision",
+        "heading": "Decision",
+        "start": 151,
+        "end": 214
+      },
+      {
+        "section_id": "signed",
+        "heading": "Signed",
+        "start": 214,
+        "end": 257
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-CFG",
+    "version": 1,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - halv-obs-prod (v1)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "superseded",
+    "supersedes": null,
+    "effective_at": "2026-05-20T10:00:00Z",
+    "recorded_at": "2026-05-20T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 18.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-CFG@1.md",
+    "content_hash": "sha256:6ce50054af352b2aaf525f02f6173be04cc416eb86bf2083a3a6fe9460ed6db7",
+    "sections": [
+      {
+        "section_id": "inventory",
+        "heading": "Inventory",
+        "start": 130,
+        "end": 219
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-CFG",
+    "version": 2,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - halv-obs-prod (v2)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": "ENG-HALV-002-CFG@1",
+    "effective_at": "2026-06-08T10:00:00Z",
+    "recorded_at": "2026-06-08T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 24.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-CFG@2.md",
+    "content_hash": "sha256:e6661e9ef51b47e75f0568804853bdb209fda5862982fc7d92569cc3b74ba5fd",
+    "sections": [
+      {
+        "section_id": "index-templates",
+        "heading": "Index templates",
+        "start": 130,
+        "end": 240
+      },
+      {
+        "section_id": "ilm-policies",
+        "heading": "ILM policies",
+        "start": 240,
+        "end": 344
+      },
+      {
+        "section_id": "security",
+        "heading": "Security",
+        "start": 344,
+        "end": 430
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-DEP",
+    "version": 1,
+    "evidence_type": "deployment_summary",
+    "authority": "authoritative",
+    "title": "Deployment summary - halv-obs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-05T10:00:00Z",
+    "recorded_at": "2026-06-05T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "stack_version",
+        "keyword": "9.5.3"
+      },
+      {
+        "key": "environment",
+        "keyword": "production"
+      },
+      {
+        "key": "node_count",
+        "number": 3.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-DEP@1.md",
+    "content_hash": "sha256:c700dc4ea1449738a264ce9acf5a88e4018f5b389e07624598c9eeaa777cb890",
+    "sections": [
+      {
+        "section_id": "topology",
+        "heading": "Topology",
+        "start": 120,
+        "end": 300
+      },
+      {
+        "section_id": "data-flows",
+        "heading": "Data flows",
+        "start": 300,
+        "end": 404
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-ISS",
+    "version": 1,
+    "evidence_type": "known_issues",
+    "authority": "authoritative",
+    "title": "Known issues register - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-18T10:00:00Z",
+    "recorded_at": "2026-06-18T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "open_blockers",
+        "number": 0.0
+      },
+      {
+        "key": "open_issues",
+        "number": 1.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-ISS@1.md",
+    "content_hash": "sha256:c84f82494b2f9f4c4b7e41850785ece67134391a6af9779343ed16329e3e10ba",
+    "sections": [
+      {
+        "section_id": "open-issues",
+        "heading": "Open issues",
+        "start": 153,
+        "end": 259
+      },
+      {
+        "section_id": "blockers",
+        "heading": "Blockers",
+        "start": 259,
+        "end": 282
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-KT",
+    "version": 1,
+    "evidence_type": "knowledge_transfer",
+    "authority": "authoritative",
+    "title": "Knowledge-transfer record - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-19T16:00:00Z",
+    "recorded_at": "2026-06-19T16:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "completed",
+        "boolean": true
+      },
+      {
+        "key": "attendees_count",
+        "number": 3.0
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-KT@1.md",
+    "content_hash": "sha256:2261bb8ea76244ec0f3f8145f4e22600579a94fc172247ecffc792bf4fc6f84e",
+    "sections": [
+      {
+        "section_id": "sessions",
+        "heading": "Sessions",
+        "start": 157,
+        "end": 249
+      },
+      {
+        "section_id": "attendees",
+        "heading": "Attendees",
+        "start": 249,
+        "end": 342
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-NOTE-1",
+    "version": 1,
+    "evidence_type": "note",
+    "authority": "informal",
+    "title": "Consultant working notes - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-25T10:00:00Z",
+    "recorded_at": "2026-06-25T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "team-notes",
+    "facts": [
+      {
+        "key": "topic",
+        "keyword": "status"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-NOTE-1@1.md",
+    "content_hash": "sha256:185546608a134a29cd307fd3996aacb19e389f9274fcc8287595d4fcac0f4b97",
+    "sections": [
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 136,
+        "end": 232
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-OWN",
+    "version": 1,
+    "evidence_type": "support_owner",
+    "authority": "authoritative",
+    "title": "Support ownership - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-20T10:00:00Z",
+    "recorded_at": "2026-06-20T10:00:00Z",
+    "author_id": "cust-halv-ops-lead",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "owner_id",
+        "keyword": "cust-halv-ops-lead"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-OWN@1.md",
+    "content_hash": "sha256:32514a42a938dc06d67cf19d4956413c96792b461ff6c2e6838d30826260ed71",
+    "sections": [
+      {
+        "section_id": "owner",
+        "heading": "Owner",
+        "start": 149,
+        "end": 246
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-SOW",
+    "version": 1,
+    "evidence_type": "scope_agreement",
+    "authority": "authoritative",
+    "title": "Statement of work - Halvorsen Freight - warehouse observability",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-28T10:00:00Z",
+    "recorded_at": "2026-04-28T10:00:00Z",
+    "author_id": "cust-halv-sponsor",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "signed",
+        "boolean": true
+      },
+      {
+        "key": "signed_at",
+        "date": "2026-04-28T10:00:00Z"
+      },
+      {
+        "key": "sow_ref",
+        "keyword": "SOW-ENG-HALV-002"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-SOW@1.md",
+    "content_hash": "sha256:339a507dfea7e7040398d492b00077f52f2624a72fc5412b79c9e84429903fd1",
+    "sections": [
+      {
+        "section_id": "scope",
+        "heading": "Scope",
+        "start": 149,
+        "end": 453
+      },
+      {
+        "section_id": "out-of-scope",
+        "heading": "Out of scope",
+        "start": 453,
+        "end": 561
+      },
+      {
+        "section_id": "signatures",
+        "heading": "Signatures",
+        "start": 561,
+        "end": 676
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-TST-OPS",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Operations acceptance suite - halv-obs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-12T15:00:00Z",
+    "recorded_at": "2026-06-12T15:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "operations-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "pass"
+      },
+      {
+        "key": "cases_total",
+        "number": 12.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 0.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-06-12T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-TST-OPS@1.md",
+    "content_hash": "sha256:23df9fa75351c5b8a58d97c0bb99f62e767fa885d3549df5b5d27e9797a4fe70",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 129,
+        "end": 224
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-HALV-002-TST-SEARCH",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Search acceptance suite - halv-obs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-12T15:00:00Z",
+    "recorded_at": "2026-06-12T15:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "search-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "pass"
+      },
+      {
+        "key": "cases_total",
+        "number": 40.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 0.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-06-12T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-HALV-002-TST-SEARCH@1.md",
+    "content_hash": "sha256:7e15ef802090ab08b2f0466a7bedcf99875704e14f9c3550fa7ac31f4cd5e50d",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 125,
+        "end": 213
+      },
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 213,
+        "end": 287
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-HALV",
+    "engagement_id": "ENG-HALV-002",
+    "synthetic": true
+  }
+]

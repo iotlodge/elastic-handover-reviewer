@@ -1,0 +1,13 @@
+<div class="progress" {% if not done %}hx-get="/runs/{{ run_id }}/progress?engagement_id={{ engagement_id }}" hx-trigger="every 2s" hx-swap="outerHTML" hx-target="this"{% endif %}>
+  <p><strong>Run {{ run_id }}</strong> · <span class="pill l">internal draft</span></p>
+  <ol>
+    {% for s in stages %}<li class="st-{{ s.status }}">{{ s.stage }} — {{ s.event }}{% if s.error_type %} ({{ s.error_type }}){% endif %}</li>{% endfor %}
+    {% if not done %}<li class="pending">working…</li>{% endif %}
+  </ol>
+  {% if done and done.event in ("draft_persisted", "review_packet_persisted") %}
+    {% set aid = (done.detail or {}).get("assessment_id") or assessment_id %}
+    <p><a href="/engagements/{{ engagement_id }}/assessments/{{ assessment_id }}">{% if done.event == "review_packet_persisted" %}Open review packet (awaiting approval) →{% else %}Open draft assessment →{% endif %}</a></p>
+  {% elif done %}
+    <p class="warn">Recoverable system error: no draft was produced. This is not an evidence finding. Retry later.</p>
+  {% endif %}
+</div>

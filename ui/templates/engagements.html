@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Engagements{% endblock %}
+{% block body %}
+<h1>Engagements</h1>
+{% if not engagements %}<p>No engagements are assigned to you.</p>{% endif %}
+<table>
+  <thead><tr><th>Engagement</th><th>Customer</th><th>Consultant</th><th>Lead</th><th>Latest assessment</th></tr></thead>
+  <tbody>
+  {% for e in engagements %}{% set a = latest[e.engagement_id] %}
+  <tr>
+    <td><a href="/engagements/{{ e.engagement_id }}">{{ e.engagement_id }}</a><br><small>{{ e.name }}</small></td>
+    <td>{{ e.customer_id }}</td><td>{{ e.consultant_id }}</td><td>{{ e.delivery_lead_id }}</td>
+    <td>{% if a %}<span class="pill r-{{ a.readiness }}">{{ a.readiness }}</span> <span class="pill l">{{ a.lifecycle }}</span><br><small>{{ a.created_at[:19] }}</small>{% else %}<small>none</small>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

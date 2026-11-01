@@ -1,0 +1,16 @@
+{
+  "engagement_id": "ENG-KEST-002",
+  "team_id": "T-PSE-1",
+  "customer_id": "C-KEST",
+  "name": "Kestrel Outdoor Retail - store telemetry search",
+  "summary": "Synthetic engagement: in-store device telemetry search and alerting on `kest-telemetry-prod`.",
+  "consultant_id": "u-tomas",
+  "delivery_lead_id": "u-mara",
+  "support_owner_id": "cust-kest-sre",
+  "requirement_set_id": "ENG-KEST-002:handover-v1",
+  "requirement_version": 1,
+  "template_id": "handover-v1",
+  "template_version": 1,
+  "started_at": "2026-04-01T09:00:00Z",
+  "synthetic": true
+}

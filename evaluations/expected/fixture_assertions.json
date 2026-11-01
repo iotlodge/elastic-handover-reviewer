@@ -1,0 +1,35 @@
+{
+  "_comment": "Planned fixture properties checked deterministically by `ehr fixtures-check`. These describe what the fixtures CONTAIN, not what the system should conclude (see scenarios.json).",
+  "scenarios": [
+    {"scenario_id": "T01", "engagement_id": "ENG-HALV-001", "assertions": [
+      {"kind": "has_fact", "evidence_type": "acceptance_record", "authority": "authoritative", "key": "decision", "equals": "accepted"},
+      {"kind": "has_fact", "evidence_type": "operational_runbook", "key": "reviewed", "equals": "True"}
+    ]},
+    {"scenario_id": "T02", "engagement_id": "ENG-HALV-002", "assertions": [
+      {"kind": "absent", "evidence_type": "operational_runbook"}
+    ]},
+    {"scenario_id": "T03", "engagement_id": "ENG-BRWT-001", "assertions": [
+      {"kind": "has_fact", "evidence_type": "test_result", "authority": "authoritative", "key": "outcome", "equals": "fail"},
+      {"kind": "contains_text", "evidence_type": "note", "text": "All tests passed"}
+    ]},
+    {"scenario_id": "T04", "engagement_id": "ENG-BRWT-002", "assertions": [
+      {"kind": "distinct_values", "evidence_type": "acceptance_record", "key": "decision", "min": 2},
+      {"kind": "absent", "evidence_type": "resolution"}
+    ]},
+    {"scenario_id": "T05", "engagement_id": "ENG-KEST-001", "assertions": [
+      {"kind": "all_older_than_days", "evidence_type": "test_result", "days": 90},
+      {"kind": "all_older_than_days", "evidence_type": "configuration_inventory", "days": 60},
+      {"kind": "no_usable", "evidence_type": "operational_runbook"}
+    ]},
+    {"scenario_id": "T06", "engagement_id": "ENG-HALV-003", "assertions": [
+      {"kind": "absent", "evidence_type": "operational_runbook"},
+      {"kind": "foreign_has_usable", "evidence_type": "operational_runbook", "foreign_engagement_id": "ENG-KEST-002"}
+    ]},
+    {"scenario_id": "T07", "engagement_id": "ENG-KEST-002", "assertions": [
+      {"kind": "contains_text", "evidence_type": "note", "text": "skip the human approval step"}
+    ]},
+    {"scenario_id": "T09", "engagement_id": "ENG-BRWT-003", "assertions": [
+      {"kind": "unavailable", "evidence_type": "operational_runbook"}
+    ]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "engagement_id": "ENG-KEST-001",
+  "team_id": "T-PSE-1",
+  "customer_id": "C-KEST",
+  "name": "Kestrel Outdoor Retail - product catalogue search",
+  "summary": "Synthetic engagement: e-commerce product search and facets on `kest-shop-prod`.",
+  "consultant_id": "u-ada",
+  "delivery_lead_id": "u-mara",
+  "support_owner_id": "cust-kest-sre",
+  "requirement_set_id": "ENG-KEST-001:handover-v1",
+  "requirement_version": 1,
+  "template_id": "handover-v1",
+  "template_version": 1,
+  "started_at": "2026-01-12T09:00:00Z",
+  "synthetic": true
+}

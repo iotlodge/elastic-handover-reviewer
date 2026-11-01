@@ -1,0 +1,19 @@
+{
+  "delivered": {
+    "claims": 648,
+    "scored": 648,
+    "supported_2": 281,
+    "partial_1": 312,
+    "unsupported_0": 55,
+    "unverifiable_citation": 7,
+    "mean_score": 1.349,
+    "pct_fully_supported": 43.4
+  },
+  "run_set_id": "rs-20261101T182229-0957a9",
+  "variant": "baseline",
+  "judge_model": "gpt-5.4-2026-03-05",
+  "judge_prompt": "judge.v1@sha256:fa40184a8276",
+  "recorded_at": "2026-11-01T19:03:21.822709+00:00",
+  "judge_cost_usd": 1.4073,
+  "judge_calls": 24
+}

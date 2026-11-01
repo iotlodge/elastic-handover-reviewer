@@ -1,0 +1,16 @@
+{
+  "engagement_id": "ENG-BRWT-002",
+  "team_id": "T-PSE-1",
+  "customer_id": "C-BRWT",
+  "name": "Brightwater Health Analytics - research catalogue search",
+  "summary": "Synthetic engagement: research dataset catalogue search on `brwt-catalog-prod`.",
+  "consultant_id": "u-ada",
+  "delivery_lead_id": "u-tomas",
+  "support_owner_id": "cust-brwt-platform",
+  "requirement_set_id": "ENG-BRWT-002:handover-v1",
+  "requirement_version": 1,
+  "template_id": "handover-v1",
+  "template_version": 1,
+  "started_at": "2026-03-30T09:00:00Z",
+  "synthetic": true
+}

@@ -1,0 +1,13 @@
+{
+  "run_set_id": "rs-20261101T175321-36adcb",
+  "variant": "baseline",
+  "recorded_at": "2026-11-01T18:07:57.054250+00:00",
+  "manifest_version": "1",
+  "fixture_fingerprint": "sha256:1eb6e44f53e0e80208c4f474470ebf2ed0f54d64b14ba3ca810dadae0537d405",
+  "code_revision": "uncommitted+530ce14eff7d",
+  "lock_fingerprint": "sha256:082218b1e78292360dc6a41fdcdd60d1977546b7ba34bce17a249cdc25d7cc88",
+  "clock": "2026-06-30T12:00:00Z",
+  "profile": "local",
+  "assessor_model": "claude-haiku-5-5",
+  "critic_model": "gpt-5.4-nano"
+}

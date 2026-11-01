@@ -1,0 +1,71 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "review_id": {
+      "type": "keyword"
+    },
+    "idempotency_key": {
+      "type": "keyword"
+    },
+    "assessment_id": {
+      "type": "keyword"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "run_id": {
+      "type": "keyword"
+    },
+    "team_id": {
+      "type": "keyword"
+    },
+    "customer_id": {
+      "type": "keyword"
+    },
+    "engagement_id": {
+      "type": "keyword"
+    },
+    "actor_id": {
+      "type": "keyword"
+    },
+    "actor_role": {
+      "type": "keyword"
+    },
+    "decision": {
+      "type": "keyword"
+    },
+    "from_lifecycle": {
+      "type": "keyword"
+    },
+    "to_lifecycle": {
+      "type": "keyword"
+    },
+    "reason": {
+      "type": "text"
+    },
+    "output_hash": {
+      "type": "keyword"
+    },
+    "manifest_hash": {
+      "type": "keyword"
+    },
+    "policy_version": {
+      "type": "keyword"
+    },
+    "export_hash": {
+      "type": "keyword"
+    },
+    "decided_at": {
+      "type": "date"
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "acknowledged_disputes": {
+      "type": "integer"
+    },
+    "next_critic_model": {
+      "type": "keyword"
+    }
+  }
+}

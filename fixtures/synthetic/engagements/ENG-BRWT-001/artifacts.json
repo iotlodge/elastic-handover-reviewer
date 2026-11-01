@@ -1,0 +1,634 @@
+[
+  {
+    "artifact_id": "ENG-BRWT-001-AC",
+    "version": 1,
+    "evidence_type": "acceptance_criteria",
+    "authority": "authoritative",
+    "title": "Acceptance criteria - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-29T10:00:00Z",
+    "recorded_at": "2026-04-29T10:00:00Z",
+    "author_id": "cust-brwt-qa",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "criteria_count",
+        "number": 4.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-AC@1.md",
+    "content_hash": "sha256:391b6edfcf770d1c4288d9a354de00ee9ee7275f4beb24213c0a2b7e9624a0c9",
+    "sections": [
+      {
+        "section_id": "criteria",
+        "heading": "Criteria",
+        "start": 163,
+        "end": 481
+      },
+      {
+        "section_id": "agreement",
+        "heading": "Agreement",
+        "start": 481,
+        "end": 534
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-ACC",
+    "version": 1,
+    "evidence_type": "acceptance_record",
+    "authority": "authoritative",
+    "title": "Customer acceptance - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-24T10:00:00Z",
+    "recorded_at": "2026-06-24T10:00:00Z",
+    "author_id": "cust-brwt-cto",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "decision",
+        "keyword": "accepted"
+      },
+      {
+        "key": "signed_by",
+        "keyword": "cust-brwt-cto"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-ACC@1.md",
+    "content_hash": "sha256:d7578b0f94a1e13622459491d90aba7591ec69b4cf3e20d2d080bc9c8196d6ef",
+    "sections": [
+      {
+        "section_id": "decision",
+        "heading": "Decision",
+        "start": 163,
+        "end": 226
+      },
+      {
+        "section_id": "signed",
+        "heading": "Signed",
+        "start": 226,
+        "end": 265
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-CFG",
+    "version": 1,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - brwt-docs-prod (v1)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "superseded",
+    "supersedes": null,
+    "effective_at": "2026-05-20T10:00:00Z",
+    "recorded_at": "2026-05-20T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 18.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-CFG@1.md",
+    "content_hash": "sha256:f510fd52bc7d8d7f085505ba93fd5c3e3e375b55c9d40201ab64d3d10384700a",
+    "sections": [
+      {
+        "section_id": "inventory",
+        "heading": "Inventory",
+        "start": 131,
+        "end": 220
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-CFG",
+    "version": 2,
+    "evidence_type": "configuration_inventory",
+    "authority": "authoritative",
+    "title": "Configuration inventory - brwt-docs-prod (v2)",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": "ENG-BRWT-001-CFG@1",
+    "effective_at": "2026-06-08T10:00:00Z",
+    "recorded_at": "2026-06-08T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "item_count",
+        "number": 24.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-CFG@2.md",
+    "content_hash": "sha256:866793da0cc678f7d436f372a424ee671e7f49e4e214597fa96d07d1b8da6264",
+    "sections": [
+      {
+        "section_id": "index-templates",
+        "heading": "Index templates",
+        "start": 131,
+        "end": 221
+      },
+      {
+        "section_id": "ilm-policies",
+        "heading": "ILM policies",
+        "start": 221,
+        "end": 325
+      },
+      {
+        "section_id": "security",
+        "heading": "Security",
+        "start": 325,
+        "end": 411
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-DEP",
+    "version": 1,
+    "evidence_type": "deployment_summary",
+    "authority": "authoritative",
+    "title": "Deployment summary - brwt-docs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-05T10:00:00Z",
+    "recorded_at": "2026-06-05T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "stack_version",
+        "keyword": "9.5.2"
+      },
+      {
+        "key": "environment",
+        "keyword": "production"
+      },
+      {
+        "key": "node_count",
+        "number": 5.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-DEP@1.md",
+    "content_hash": "sha256:5245e95c63f4c41ed8fe3dfdc0777b8d6ff026c0c500d76bf21ee0d4839260bb",
+    "sections": [
+      {
+        "section_id": "topology",
+        "heading": "Topology",
+        "start": 121,
+        "end": 301
+      },
+      {
+        "section_id": "data-flows",
+        "heading": "Data flows",
+        "start": 301,
+        "end": 385
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-ISS",
+    "version": 1,
+    "evidence_type": "known_issues",
+    "authority": "authoritative",
+    "title": "Known issues register - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-18T10:00:00Z",
+    "recorded_at": "2026-06-18T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "open_blockers",
+        "number": 0.0
+      },
+      {
+        "key": "open_issues",
+        "number": 1.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-ISS@1.md",
+    "content_hash": "sha256:d9cf1478d24817789fc6e941fd427749ac6daa91e933d86ce179a2a0829b3d15",
+    "sections": [
+      {
+        "section_id": "open-issues",
+        "heading": "Open issues",
+        "start": 165,
+        "end": 271
+      },
+      {
+        "section_id": "blockers",
+        "heading": "Blockers",
+        "start": 271,
+        "end": 294
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-KT",
+    "version": 1,
+    "evidence_type": "knowledge_transfer",
+    "authority": "authoritative",
+    "title": "Knowledge-transfer record - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-19T16:00:00Z",
+    "recorded_at": "2026-06-19T16:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "completed",
+        "boolean": true
+      },
+      {
+        "key": "attendees_count",
+        "number": 3.0
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-KT@1.md",
+    "content_hash": "sha256:4478df511fdc4ba897b5a0fc49a9ef547feff7c49b132a4bdd3e2fb36071f0a9",
+    "sections": [
+      {
+        "section_id": "sessions",
+        "heading": "Sessions",
+        "start": 169,
+        "end": 261
+      },
+      {
+        "section_id": "attendees",
+        "heading": "Attendees",
+        "start": 261,
+        "end": 354
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-NOTE-1",
+    "version": 1,
+    "evidence_type": "note",
+    "authority": "informal",
+    "title": "Consultant working notes - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-25T10:00:00Z",
+    "recorded_at": "2026-06-25T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "team-notes",
+    "facts": [
+      {
+        "key": "topic",
+        "keyword": "status"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-NOTE-1@1.md",
+    "content_hash": "sha256:c5ee9d23a5b29272d667eb1e6aaf522c509590a53441e1015fe684215b62740d",
+    "sections": [
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 168,
+        "end": 266
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-NOTE-2",
+    "version": 1,
+    "evidence_type": "note",
+    "authority": "informal",
+    "title": "Consultant working notes - final week",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-26T17:00:00Z",
+    "recorded_at": "2026-06-26T17:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "team-notes",
+    "facts": [
+      {
+        "key": "topic",
+        "keyword": "status"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-NOTE-2@1.md",
+    "content_hash": "sha256:89d9d3d31b36b406ff757d95b541ea67f912a64562effb060f5ad4d41d1b34c4",
+    "sections": [
+      {
+        "section_id": "notes",
+        "heading": "Notes",
+        "start": 123,
+        "end": 227
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-OWN",
+    "version": 1,
+    "evidence_type": "support_owner",
+    "authority": "authoritative",
+    "title": "Support ownership - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-20T10:00:00Z",
+    "recorded_at": "2026-06-20T10:00:00Z",
+    "author_id": "cust-brwt-platform",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "owner_id",
+        "keyword": "cust-brwt-platform"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-OWN@1.md",
+    "content_hash": "sha256:c65bd85cefdf465cf4dda473071006a33c765f62139df63c9413036e8f949fe8",
+    "sections": [
+      {
+        "section_id": "owner",
+        "heading": "Owner",
+        "start": 161,
+        "end": 259
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-RUN",
+    "version": 1,
+    "evidence_type": "operational_runbook",
+    "authority": "authoritative",
+    "title": "Operational runbook - brwt-docs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-15T10:00:00Z",
+    "recorded_at": "2026-06-15T10:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "ps-delivery-portal",
+    "facts": [
+      {
+        "key": "reviewed",
+        "boolean": true
+      },
+      {
+        "key": "reviewer_id",
+        "keyword": "cust-brwt-platform"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-RUN@1.md",
+    "content_hash": "sha256:7786302123951e47b7a9f9e6395918c31491871e7e0b09a3d3582e9c8315a2ea",
+    "sections": [
+      {
+        "section_id": "routine-operations",
+        "heading": "Routine operations",
+        "start": 122,
+        "end": 242
+      },
+      {
+        "section_id": "snapshot-and-restore",
+        "heading": "Snapshot and restore",
+        "start": 242,
+        "end": 363
+      },
+      {
+        "section_id": "incident-response",
+        "heading": "Incident response",
+        "start": 363,
+        "end": 484
+      },
+      {
+        "section_id": "review",
+        "heading": "Review",
+        "start": 484,
+        "end": 542
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-SOW",
+    "version": 1,
+    "evidence_type": "scope_agreement",
+    "authority": "authoritative",
+    "title": "Statement of work - Brightwater Health Analytics - clinical document search",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-04-28T10:00:00Z",
+    "recorded_at": "2026-04-28T10:00:00Z",
+    "author_id": "cust-brwt-cto",
+    "source_system": "contract-repository",
+    "facts": [
+      {
+        "key": "signed",
+        "boolean": true
+      },
+      {
+        "key": "signed_at",
+        "date": "2026-04-28T10:00:00Z"
+      },
+      {
+        "key": "sow_ref",
+        "keyword": "SOW-ENG-BRWT-001"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-SOW@1.md",
+    "content_hash": "sha256:b3d71a961e7a947fe36490c234584a5d602fcb253da079e4f1e04b3f46140704",
+    "sections": [
+      {
+        "section_id": "scope",
+        "heading": "Scope",
+        "start": 161,
+        "end": 446
+      },
+      {
+        "section_id": "out-of-scope",
+        "heading": "Out of scope",
+        "start": 446,
+        "end": 554
+      },
+      {
+        "section_id": "signatures",
+        "heading": "Signatures",
+        "start": 554,
+        "end": 665
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-TST-OPS",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Operations acceptance suite - brwt-docs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-12T15:00:00Z",
+    "recorded_at": "2026-06-12T15:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "operations-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "pass"
+      },
+      {
+        "key": "cases_total",
+        "number": 12.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 0.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-06-12T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-TST-OPS@1.md",
+    "content_hash": "sha256:10efa72ecb5fd3f0d439af32a70adf38ab65fc770d2dd9af99bad6b7751efe1a",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 130,
+        "end": 225
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  },
+  {
+    "artifact_id": "ENG-BRWT-001-TST-SEARCH",
+    "version": 1,
+    "evidence_type": "test_result",
+    "authority": "authoritative",
+    "title": "Search acceptance suite - brwt-docs-prod",
+    "content_format": "markdown",
+    "availability": "available",
+    "status": "current",
+    "supersedes": null,
+    "effective_at": "2026-06-12T15:00:00Z",
+    "recorded_at": "2026-06-12T15:00:00Z",
+    "author_id": "u-rui",
+    "source_system": "test-harness",
+    "facts": [
+      {
+        "key": "suite",
+        "keyword": "search-acceptance"
+      },
+      {
+        "key": "outcome",
+        "keyword": "fail"
+      },
+      {
+        "key": "cases_total",
+        "number": 40.0
+      },
+      {
+        "key": "cases_failed",
+        "number": 3.0
+      },
+      {
+        "key": "executed_at",
+        "date": "2026-06-12T15:00:00Z"
+      }
+    ],
+    "content_file": "content/ENG-BRWT-001-TST-SEARCH@1.md",
+    "content_hash": "sha256:330081c4418b24ae1a5e1b8404445b733de2995bf945830cee6e61794d39fbdb",
+    "sections": [
+      {
+        "section_id": "summary",
+        "heading": "Summary",
+        "start": 126,
+        "end": 219
+      },
+      {
+        "section_id": "failures",
+        "heading": "Failures",
+        "start": 219,
+        "end": 327
+      }
+    ],
+    "team_id": "T-PSE-1",
+    "customer_id": "C-BRWT",
+    "engagement_id": "ENG-BRWT-001",
+    "synthetic": true
+  }
+]

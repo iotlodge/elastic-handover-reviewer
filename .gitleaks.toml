@@ -1,0 +1,9 @@
+# Extend the default rules; allow only compose references to the ELASTIC_PASSWORD environment variable
+# (e.g. curl -u "elastic:$${ELASTIC_PASSWORD}"), which contain no secret value.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "docker-compose env-var references, not literal credentials"
+paths = ['''docker-compose\.yml''']
+regexes = ['''\$\$\{ELASTIC_PASSWORD\}''']

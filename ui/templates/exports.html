@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Approved exports{% endblock %}
+{% block body %}
+<h1>Approved exports</h1>
+<p><small>Each export is the exact approved pack, recorded with its approval binding. Delivering it to a customer is a separate human action.</small></p>
+<table><thead><tr><th>Assessment</th><th>Engagement</th><th>Exported by</th><th>When</th><th>Export hash</th></tr></thead><tbody>
+{% for e in exports %}<tr><td><a href="/engagements/{{ e.engagement_id }}/assessments/{{ e.assessment_id }}">{{ e.assessment_id }}</a></td><td>{{ e.engagement_id }}</td><td>{{ e.actor_id }}</td><td>{{ e.decided_at[:19] }}</td><td><code>{{ e.export_hash[:23] }}…</code></td></tr>
+{% else %}<tr><td colspan="5"><small>No exports yet.</small></td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

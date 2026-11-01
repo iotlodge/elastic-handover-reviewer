@@ -1,0 +1,9 @@
+{
+  "_comment": "Maintainer role used only by setup-indices, seed and reset-demo. Limited to ehr-* resources.",
+  "ehr_setup": {
+    "cluster": ["monitor", "manage_index_templates"],
+    "indices": [
+      {"names": ["ehr-*"], "privileges": ["all"]}
+    ]
+  }
+}

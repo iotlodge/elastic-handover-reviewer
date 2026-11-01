@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ art.version_id }}{% endblock %}
+{% block body %}
+<p><a href="javascript:history.back()">← back</a></p>
+<h1>{{ art.title }}</h1>
+<ul class="kv">
+  <li><code>{{ art.version_id }}</code> · {{ art.evidence_type.value }} · {{ art.authority.value }} · status {{ art.status.value }} · {{ art.availability.value }}</li>
+  <li>effective {{ art.effective_at }} · recorded {{ art.recorded_at }} · author {{ art.author_id }} · source {{ art.source_system }}</li>
+  <li>hash <code>{{ art.content_hash }}</code>{% if art.supersedes %} · supersedes {{ art.supersedes }}{% endif %}</li>
+  <li>facts: {% for f in art.facts %}<code>{{ f.key }}={{ f.value }}</code> {% endfor %}</li>
+</ul>
+{% if body is none %}<p class="warn">Content unavailable from the source system.</p>{% else %}<pre class="doc">{{ body }}</pre>{% endif %}
+{% endblock %}

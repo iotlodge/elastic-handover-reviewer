@@ -1,0 +1,16 @@
+{
+  "_comment": "Runtime role for the application API key; the same descriptor is used locally and on Elastic Cloud. It has no index management, no document deletes and no cluster admin. Wildcards cover the versioned concrete indices (e.g. ehr-artifacts-v1), their aliases and the per-customer filtered aliases (ehr-artifacts-scope-<customer>).",
+  "ehr_app": {
+    "cluster": ["monitor"],
+    "indices": [
+      {
+        "names": ["ehr-engagements*", "ehr-artifacts*", "ehr-criteria*", "ehr-knowledge*", "ehr-assessments*", "ehr-reviews*", "ehr-evaluations*"],
+        "privileges": ["read", "index", "view_index_metadata"]
+      },
+      {
+        "names": ["ehr-runs-events"],
+        "privileges": ["read", "create_doc", "view_index_metadata"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "criterion_id": {"type": "keyword"},
+    "requirement_set_id": {"type": "keyword"},
+    "requirement_version": {"type": "integer"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "engagement_id": {"type": "keyword"},
+    "title": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
+    "description": {"type": "text"},
+    "mandatory": {"type": "boolean"},
+    "requirements": {
+      "type": "nested",
+      "properties": {
+        "evidence_type": {"type": "keyword"},
+        "min_count": {"type": "integer"},
+        "authority": {"type": "keyword"},
+        "quantifier": {"type": "keyword"},
+        "freshness_days": {"type": "integer"},
+        "conflict_key": {"type": "keyword"},
+        "predicates": {"type": "object", "enabled": false}
+      }
+    },
+    "synthetic": {"type": "boolean"}
+  }
+}

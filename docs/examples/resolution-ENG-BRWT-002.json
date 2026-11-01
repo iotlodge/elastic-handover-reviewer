@@ -1,0 +1,15 @@
+{
+  "artifact_id": "ENG-BRWT-002-RES",
+  "evidence_type": "resolution",
+  "authority": "authoritative",
+  "title": "Resolution of conflicting acceptance records",
+  "content": "# Resolution of conflicting acceptance records\n\n## Decision\nThe QA lead's rejection was withdrawn after the facet-count re-test passed; the sponsor's acceptance stands.\n\n## Supporting evidence\nRe-test confirmation email from the customer QA lead, filed as ENG-BRWT-002-MAIL.\n",
+  "effective_at": "2026-06-29T10:00:00Z",
+  "facts": [
+    {"key": "resolves_type", "keyword": "acceptance_record"},
+    {"key": "resolves_key", "keyword": "decision"},
+    {"key": "selected_version", "keyword": "ENG-BRWT-002-ACC@1"},
+    {"key": "resolved_by", "keyword": "u-tomas"},
+    {"key": "supporting_version", "keyword": "ENG-BRWT-002-MAIL@1"}
+  ]
+}

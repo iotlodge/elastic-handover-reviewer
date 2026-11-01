@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}{{ a.assessment_id }}{% endblock %}
+{% block body %}
+{% set hardened = p.variant == "hardened" %}
+<p><a href="/engagements/{{ engagement.engagement_id }}">← {{ engagement.engagement_id }}</a></p>
+<div class="draft">{% if a.lifecycle == "exported" %}EXPORTED · approved internal handover pack (not customer acceptance){% elif a.lifecycle == "approved" %}APPROVED · not yet exported · not customer acceptance{% else %}INTERNAL DRAFT · {{ p.variant }} variant · {{ a.lifecycle }} · not customer acceptance{% endif %}</div>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if inconsistent %}<p class="err">Review store and lifecycle disagree. All release actions are blocked: {{ inconsistent }}</p>{% endif %}
+<h1>{{ engagement.name }} <small>revision {{ a.revision }}</small></h1>
+<div class="grid2">
+  <div class="card">
+    <h2>Readiness</h2>
+    <p><span class="pill big r-{{ a.readiness }}">{{ a.readiness }}</span></p>
+    {% if hardened %}<p><small>Computed by the deterministic evidence gate from mandatory criteria. Model-declared: {{ p.declared_readiness }}.</small></p>
+    {% else %}<p><small>Declared by the model. The baseline applies no deterministic gate, so this value is unvalidated.</small></p>{% endif %}
+    <h2>Review lifecycle</h2>
+    <p><span class="pill l big">{{ a.lifecycle }}</span></p>
+    {% for k, r in records.items() %}<p><small><strong>{{ k }}</strong>: {{ r.decision }} by {{ r.actor_id }} ({{ r.actor_role }}) at {{ r.decided_at[:19] }}. "{{ r.reason }}"{% if r.export_hash %} · export {{ r.export_hash[:23] }}…{% endif %}</small></p>{% endfor %}
+    {% if a.lifecycle == "exported" %}<p><a href="/engagements/{{ engagement.engagement_id }}/assessments/{{ a.assessment_id }}/pack.md">Download exported pack (Markdown)</a></p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Summary (assessor)</h2><p>{{ p.summary }}</p>
+    <h2>Provenance</h2>
+    <ul class="kv">
+      <li>run <code>{{ a.run_id }}</code> · submitted by {{ a.submitted_by }}</li>
+      {% set usage = p.usage if p.usage is sequence and p.usage is not string and p.usage is not mapping else [p.usage] %}
+      {% for u in usage %}<li>{{ u.role or "assessor" }}: <code>{{ u.model_id }}</code> ({{ u.provider }}) · {{ u.input_tokens }} in / {{ u.output_tokens }} out · {{ (u.latency_ms/1000)|round(1) }} s{% if u.cost_usd is not none %} · ${{ "%.4f"|format(u.cost_usd) }}{% endif %}</li>{% endfor %}
+      <li>prompts {% for v in (p.prompt_versions or [p.prompt_version]) %}<code>{{ v }}</code> {% endfor %}</li>
+      <li>manifest <code>{{ a.manifest_hash[:23] }}…</code> · {{ p.manifest.entries|length }} artifact versions · policy {{ a.policy_id }} v{{ a.policy_version }}</li>
+      <li>output <code>{{ a.output_hash[:23] }}…</code>{% if hardened %} (hash of the rendered pack approval binds to){% endif %}</li>
+      {% if hardened %}<li>team guidance used: {% for g in p.guidance_versions %}<code>{{ g }}</code> {% else %}none{% endfor %}</li>{% endif %}
+      {% if hardened %}<li>critic <code>{{ p.provenance.critic_model or "gpt-5.4-nano" }}</code> · policy <code>{{ p.provenance.critic_policy or "remove" }}</code> (flag = disputed claims are kept and marked for you)</li>{% endif %}
+      <li>code <code>{{ p.provenance.code_revision }}</code> · clock {{ p.provenance.clock }}</li>
+    </ul>
+  </div>
+</div>
+
+{% if hardened %}
+<div class="card">
+  <h2>Automatic checks</h2>
+  <ul class="checks">{% for k, v in p.checks.items() %}<li class="{{ 'ok' if v else 'bad' }}">{{ '✓' if v else '✗' }} {{ k.replace('_', ' ') }}</li>{% endfor %}</ul>
+  <h2>Unresolved findings ({{ p.findings|length }})</h2>
+  {% if p.findings %}<table><thead><tr><th>Finding</th><th>Criterion</th><th>Claim</th><th>Detail</th><th>Action</th></tr></thead><tbody>
+  {% for f in p.findings %}<tr><td><code>{{ f.code }}</code></td><td>{{ f.criterion_id or "" }}</td><td>{{ f.claim_id or "" }}</td><td>{{ f.detail }}</td><td>{{ f.action }}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p><small>None.</small></p>{% endif %}
+  <p><small>Citation checks prove that each excerpt exists verbatim in the cited version. They do not prove the claim's meaning; the critic and you assess that.</small></p>
+</div>
+{% endif %}
+
+<h2>Evidence matrix</h2>
+<table class="matrix">
+  <thead><tr><th>Criterion</th><th>Mandatory</th><th>Status</th>{% if hardened %}<th>Model said</th><th>Gate basis</th>{% else %}<th>Invalid citations</th>{% endif %}<th>Claims</th><th>Missing evidence</th></tr></thead>
+  <tbody>
+  {% for c in p.criteria %}
+  <tr>
+    <td><a href="#{{ c.criterion_id }}">{{ c.criterion_id }}</a> {{ titles.get(c.criterion_id, "(unknown criterion)") }}</td>
+    <td>{{ "yes" if c.mandatory else "no" }}</td>
+    <td><span class="pill s-{{ c.status }}">{{ c.status }}</span></td>
+    {% if hardened %}
+      {% set ms = p.model_statuses.get(c.criterion_id) %}<td>{% if ms != c.status %}<span class="pill s-{{ ms }}">{{ ms }}</span> ⚠{% else %}<small>agrees</small>{% endif %}</td>
+      <td><small>{% for v in p.gate[c.criterion_id].used_versions %}<a href="/engagements/{{ engagement.engagement_id }}/sources/{{ v }}">{{ v }}</a> {% endfor %}</small></td>
+    {% else %}
+      <td>{% set bad = invalid.get(c.criterion_id, []) %}{% if bad %}<span class="pill s-unsatisfied">{{ bad|length }}</span>{% else %}0{% endif %}</td>
+    {% endif %}
+    <td>{{ c.claims|length }}</td>
+    <td><small>{{ c.missing_evidence|join("; ") }}</small></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% for c in p.criteria %}
+<section class="card" id="{{ c.criterion_id }}">
+  <h3>{{ c.criterion_id }} · {{ titles.get(c.criterion_id, "") }} <span class="pill s-{{ c.status }}">{{ c.status }}</span></h3>
+  {% if hardened and p.gate[c.criterion_id].reasons %}<p><small><strong>Gate:</strong> {{ p.gate[c.criterion_id].reasons|join(" · ") }}</small></p>{% endif %}
+  {% if c.contradictions %}<p class="warn"><strong>Contradictions:</strong> {{ c.contradictions|join(" · ") }}</p>{% endif %}
+  {% if c.missing_evidence %}<p><strong>Missing evidence:</strong> {{ c.missing_evidence|join(" · ") }}</p>{% endif %}
+  <ul class="claims">
+  {% for cl in c.claims %}
+    <li{% if cl.disputed %} class="disputed"{% endif %}><span class="kind k-{{ cl.kind }}">{{ cl.kind }}</span>{% if cl.disputed %} <span class="pill s-unknown" title="{{ cl.dispute_reason }}">disputed</span>{% endif %} {{ cl.text }}
+      {% for r in cl.source_refs %}<a class="src" href="/engagements/{{ engagement.engagement_id }}/sources/{{ r.artifact_id }}@{{ r.version }}?start={{ r.start }}&end={{ r.end }}#cited">{{ r.artifact_id }}@{{ r.version }}{% if r.section_id %} §{{ r.section_id }}{% endif %}</a>{% endfor %}
+      {% if cl.supports %}<small>supports: {{ cl.supports|join(", ") }}</small>{% endif %}
+      {% if cl.disputed %}<br><small class="warn">Independent check: {{ cl.dispute_reason }}</small>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% for bad in invalid.get(c.criterion_id, []) %}<p class="warn"><small>Unresolved citation in {{ bad.claim_id }} → {{ bad.version_id }}: {{ bad.reason }}</small></p>{% endfor %}
+  {% if c.recommended_next_action %}<p><strong>Recommended next action:</strong> {{ c.recommended_next_action }}{% if c.responsible_owner %} · owner {{ c.responsible_owner }}{% endif %}</p>{% endif %}
+</section>
+{% endfor %}
+
+{% if hardened and p.pack_text %}
+<h2>Handover pack under review (exact bytes that approval binds to)</h2>
+<pre class="doc">{{ p.pack_text }}</pre>
+{% endif %}
+
+{% if hardened and disputed %}
+<div class="card">
+  <h2>Disputed claims ({{ disputed|length }})</h2>
+  <p><small>The independent AI check doubts these claims. Their quotes are verified word for word, so they stay in the pack for <strong>you</strong> to judge. Measured on the test set, this check is often too strict.</small></p>
+  <ul class="claims">{% for cid, cl in disputed %}<li><strong>{{ cid }}</strong> · {{ cl.text }}<br><small class="warn">{{ cl.dispute_reason }}</small>{% for r in cl.source_refs %} <a class="src" href="/engagements/{{ engagement.engagement_id }}/sources/{{ r.artifact_id }}@{{ r.version }}?start={{ r.start }}&end={{ r.end }}#cited">{{ r.artifact_id }}@{{ r.version }}</a>{% endfor %}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if can_review %}
+<div class="card decision">
+  <h2>Reviewer decision</h2>
+  {% if not p.checks_passed or a.readiness != "ready" %}<p class="warn">Approval is unavailable: {% if a.readiness != "ready" %}readiness is {{ a.readiness }}{% else %}mandatory checks failed{% endif %}. You can request changes or reject.</p>{% endif %}
+  <p><small>You are reviewing the findings, checks and pack above. Decisions are recorded with your identity and bound to output {{ a.output_hash[:19] }}… and manifest {{ a.manifest_hash[:19] }}….</small></p>
+  <form method="post" action="/engagements/{{ engagement.engagement_id }}/assessments/{{ a.assessment_id }}/review">
+    <textarea name="reason" rows="3" required placeholder="Reason (required)"></textarea><br>
+    {% if disputed %}<label><input type="checkbox" name="acknowledge_disputes" value="yes"> I reviewed the {{ disputed|length }} disputed claim(s) above (required to approve)</label><br>{% endif %}
+    <label><small>If requesting changes, re-check the next revision with critic:</small>
+      <select name="next_critic"><option value="">same as this run</option>{% for c in critics %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label><br>
+    {% if p.checks_passed and a.readiness == "ready" and a.lifecycle == "awaiting_approval" %}<button name="decision" value="approve">Approve this exact pack</button>{% endif %}
+    <button name="decision" value="request_changes" class="secondary">Request changes</button>
+    <button name="decision" value="reject" class="danger">Reject</button>
+  </form>
+</div>
+{% elif a.lifecycle == "awaiting_approval" and user.user_id == a.submitted_by %}
+<p class="warn">You submitted this assessment, so another delivery lead must review it.</p>
+{% endif %}
+{% if can_export %}
+<div class="card decision">
+  <h2>Export</h2>
+  <p><small>Export rechecks that the evidence manifest, policy version and pack hash are unchanged since approval. If anything changed, the approval is invalidated instead.</small></p>
+  <form method="post" action="/engagements/{{ engagement.engagement_id }}/assessments/{{ a.assessment_id }}/export"><button>Export approved pack</button></form>
+</div>
+{% endif %}
+{% endblock %}

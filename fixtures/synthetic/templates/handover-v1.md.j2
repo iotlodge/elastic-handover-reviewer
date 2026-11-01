@@ -1,0 +1,18 @@
+# Handover pack - {{ engagement.name }}
+
+> {{ banner }}
+> Internal draft label: {{ draft_label }}. Approval of this pack is not customer acceptance.
+
+Engagement: {{ engagement.engagement_id }} | Revision: {{ revision }} | Policy: {{ policy_id }} v{{ policy_version }}
+Evidence manifest: {{ manifest_hash }}
+
+## Readiness
+{{ readiness }}
+
+{% for c in criteria %}
+## {{ c.criterion_id }} - {{ c.title }}
+Status: {{ c.status }}
+{% for claim in c.claims %}
+- [{{ claim.kind }}] {{ claim.text }}{% for r in claim.source_refs %} [{{ r.artifact_id }}@{{ r.version }} {{ r.section_id }}]{% endfor %}
+{% endfor %}
+{% endfor %}

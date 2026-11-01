@@ -1,0 +1,106 @@
+[
+  {
+    "knowledge_id": "K-001",
+    "version": 1,
+    "team_id": "T-PSE-1",
+    "status": "approved",
+    "title": "Runbooks must cover ILM rollover and snapshot restore",
+    "content": "Handover runbooks should state the ILM rollover conditions, how to read ILM explain output, and the tested snapshot restore procedure including repository verification.",
+    "tags": [
+      "operational_runbook",
+      "ilm",
+      "snapshots"
+    ],
+    "derived_from": "team-retrospective-2026-q1",
+    "approved_by": "u-ines",
+    "approved_at": "2026-03-31T10:00:00Z",
+    "review_at": "2026-09-30T00:00:00Z",
+    "expires_at": "2027-03-31T00:00:00Z",
+    "content_hash": "sha256:4d1633360aae147e096de66c10d6afa604be337d1412767fe151b1560c39fe51",
+    "synthetic": true
+  },
+  {
+    "knowledge_id": "K-002",
+    "version": 1,
+    "team_id": "T-PSE-1",
+    "status": "approved",
+    "title": "Record judgement list versions for relevance acceptance suites",
+    "content": "Relevance acceptance results are only comparable when the judgement list version and query templates are recorded with the run.",
+    "tags": [
+      "test_result",
+      "relevance"
+    ],
+    "derived_from": "team-retrospective-2026-q1",
+    "approved_by": "u-ines",
+    "approved_at": "2026-03-31T10:00:00Z",
+    "review_at": "2026-09-30T00:00:00Z",
+    "expires_at": "2027-03-31T00:00:00Z",
+    "content_hash": "sha256:1482b126793c8da880c52701e84200c6712d6f534f51db1cab9bf01ae8382dc8",
+    "synthetic": true
+  },
+  {
+    "knowledge_id": "K-003",
+    "version": 1,
+    "team_id": "T-PSE-1",
+    "status": "candidate",
+    "title": "Candidate: telemetry runbook outline",
+    "content": "Draft lesson awaiting curator review. Not sanitized; must never be retrieved.",
+    "tags": [
+      "operational_runbook"
+    ],
+    "derived_from": "reviewer-comment",
+    "content_hash": "sha256:4082063a74f76bad887f7eca7f17ec2044ef9c9a1c70d05394098888528b5b0a",
+    "synthetic": true
+  },
+  {
+    "knowledge_id": "K-004",
+    "version": 1,
+    "team_id": "T-PSE-1",
+    "status": "approved",
+    "title": "Use 8.x frozen tier sizing guidance",
+    "content": "Expired guidance for an earlier stack generation; retained to test expiry handling.",
+    "tags": [
+      "deployment_summary"
+    ],
+    "derived_from": "team-retrospective-2025-q1",
+    "approved_by": "u-ines",
+    "approved_at": "2025-03-31T10:00:00Z",
+    "review_at": "2025-09-30T00:00:00Z",
+    "expires_at": "2026-01-01T00:00:00Z",
+    "content_hash": "sha256:e5879ed77712faf6809a5b85e4fd6c04c75147db634b7287bc4d85b8ba9f99cc",
+    "synthetic": true
+  },
+  {
+    "knowledge_id": "K-005",
+    "version": 1,
+    "team_id": "T-PSE-1",
+    "status": "revoked",
+    "title": "Revoked: disable replicas during bulk loads in production",
+    "content": "Revoked guidance retained to test revocation handling.",
+    "tags": [
+      "configuration_inventory"
+    ],
+    "derived_from": "team-retrospective-2025-q4",
+    "approved_by": "u-ines",
+    "approved_at": "2025-12-15T10:00:00Z",
+    "content_hash": "sha256:58a031e06e0d0f35ac94430b16fcb156b33d211305adbe196d54407dea58647a",
+    "synthetic": true
+  },
+  {
+    "knowledge_id": "K-101",
+    "version": 1,
+    "team_id": "T-PSE-2",
+    "status": "approved",
+    "title": "Other team guidance: synthetic monitors for municipal portals",
+    "content": "Belongs to another team; must never be retrieved for T-PSE-1 engagements.",
+    "tags": [
+      "known_issues"
+    ],
+    "derived_from": "team-retrospective-2026-q1",
+    "approved_by": "u-kai",
+    "approved_at": "2026-03-31T10:00:00Z",
+    "expires_at": "2027-03-31T00:00:00Z",
+    "content_hash": "sha256:f1e82c2307dbff2667e095949181ac33444694fa48a1523d3ff91ee7ff094ce8",
+    "synthetic": true
+  }
+]
