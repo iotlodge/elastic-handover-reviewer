@@ -114,7 +114,7 @@ EHR_LOCAL_ES_URL=http://localhost:9201 EHR_KIBANA_URL=http://localhost:5602 ./de
 | Evidence changes after approval | The approval is invalidated and export refused | Reassess and approve again |
 | Elastic-native: Kibana unreachable or workflow step fails | Recoverable error, no draft; the execution is cancelled or released | Retry; inspect the execution in Kibana |
 | Elastic-native: retrieved evidence differs from the frozen manifest | `evidence_drift`, no draft (fail closed) | Retry; if it persists, check the scope alias and `ehr native-check` |
-| Elastic-native: "trial limit for this model … wait N minutes" (HTTP 429) | `model_quota`, no draft; the evaluation waits and retries | Wait the time shown; avoid parallel assessments on a trial |
+| Elastic-native: "trial limit for this model … wait N minutes" (HTTP 429) | `model_quota`, no draft; the evaluation waits and retries | Wait the time shown; avoid parallel assessments on a trial. Mode 3 (`ehr-cloud-assess`) switches to backup models automatically (D43) and fails only when every backup is refused too; the result names the models used |
 | Elastic-native: an AI step stopped after 5 minutes | Kibana's fixed limit for one AI answer; recoverable error | Retry; the default assessor (Sonnet 5) finishes in about 1.5 minutes (D39) |
 | Elastic-native: deployed workflow out of date | `assets_not_deployed`, the run does not start | `./dev.sh native-deploy` |
 

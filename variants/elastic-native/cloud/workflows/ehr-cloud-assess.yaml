@@ -112,6 +112,13 @@ steps:
     type: ai.agent
     agent-id: ehr-native-assessor
     inference-id: .anthropic-claude-5-sonnet-chat_completion
+    on-failure:
+      fallback:
+      - name: assess_0_failed_set
+        type: data.set
+        with:
+          assess_0_failed: true
+      continue: true
     with:
       message: '{{ steps.packet.output }}
 
@@ -211,14 +218,71 @@ steps:
         - summary
         - criteria
         type: object
+  - name: assess_0_failed_next
+    type: if
+    condition: 'variables.assess_0_failed : true'
+    steps:
+    - name: assess_1
+      type: ai.agent
+      agent-id: ehr-native-assessor
+      inference-id: .anthropic-claude-4.5-sonnet-chat_completion
+      on-failure:
+        fallback:
+        - name: assess_1_failed_set
+          type: data.set
+          with:
+            assess_1_failed: true
+        continue: true
+      with:
+        message: '{{ steps.packet.output }}
+
+
+          Assess every criterion and return the structured assessment.'
+        schema: *id002
+    - name: assess_1_failed_next
+      type: if
+      condition: 'variables.assess_1_failed : true'
+      steps:
+      - name: assess_2
+        type: ai.agent
+        agent-id: ehr-native-assessor
+        inference-id: .moonshot-kimi-k3-chat_completion
+        with:
+          message: '{{ steps.packet.output }}
+
+
+            Assess every criterion and return the structured assessment.'
+          schema: *id002
+      - name: assess_2_answered
+        type: data.set
+        with:
+          assess: ${{ steps.assess_2.output.structured_output }}
+          assess_model: kimi-k3@elastic
+      else:
+      - name: assess_1_answered
+        type: data.set
+        with:
+          assess: ${{ steps.assess_1.output.structured_output }}
+          assess_model: claude-sonnet-4.5@elastic
+    else:
+    - name: assess_answered
+      type: data.set
+      with:
+        assess: ${{ steps.assess.output.structured_output }}
+        assess_model: claude-sonnet-5@elastic
   - name: critic
     type: ai.agent
     agent-id: ehr-native-critic
     inference-id: .zai-glm-5.3-chat_completion
     on-failure:
+      fallback:
+      - name: critic_0_failed_set
+        type: data.set
+        with:
+          critic_0_failed: true
       continue: true
     with:
-      message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in steps.assess.output.structured_output.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+      message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in variables.assess.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
       schema: &id003
         additionalProperties: false
         properties:
@@ -265,6 +329,45 @@ steps:
         - claim_verdicts
         - missed_contradictions
         type: object
+  - name: critic_0_failed_next
+    type: if
+    condition: 'variables.critic_0_failed : true'
+    steps:
+    - name: critic_1
+      type: ai.agent
+      agent-id: ehr-native-critic
+      inference-id: .zai-glm-5-2-chat_completion
+      on-failure:
+        fallback:
+        - name: critic_1_failed_set
+          type: data.set
+          with:
+            critic_1_failed: true
+        continue: true
+      with:
+        message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in variables.assess.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+        schema: *id003
+    - name: critic_1_failed_next
+      type: if
+      condition: 'variables.critic_1_failed : true'
+      steps:
+      - name: critic_none
+        type: data.set
+        with:
+          critic: null
+          critic_model: none
+      else:
+      - name: critic_1_answered
+        type: data.set
+        with:
+          critic: ${{ steps.critic_1.output.structured_output }}
+          critic_model: glm-5.2@elastic
+    else:
+    - name: critic_answered
+      type: data.set
+      with:
+        critic: ${{ steps.critic.output.structured_output }}
+        critic_model: glm-5.3@elastic
   - name: check
     type: elasticsearch.request
     with:
@@ -277,8 +380,8 @@ steps:
             engagement: ${{ variables.engagement }}
             criteria: ${{ variables.criteria }}
             artifacts: ${{ variables.evidence }}
-            model_output: ${{ steps.assess.output.structured_output }}
-            critic_output: ${{ steps.critic.output.structured_output }}
+            model_output: ${{ variables.assess }}
+            critic_output: ${{ variables.critic }}
             critic_policy: flag
             revision: ${{ variables.revision }}
             policy_id: readiness-policy
@@ -295,6 +398,13 @@ steps:
       type: ai.agent
       agent-id: ehr-native-assessor
       inference-id: .anthropic-claude-5-sonnet-chat_completion
+      on-failure:
+        fallback:
+        - name: assess_repair_0_failed_set
+          type: data.set
+          with:
+            assess_repair_0_failed: true
+        continue: true
       with:
         message: '{{ steps.packet.output }}
 
@@ -308,27 +418,141 @@ steps:
 
           Assess every criterion and return the structured assessment.'
         schema: *id002
+    - name: assess_repair_0_failed_next
+      type: if
+      condition: 'variables.assess_repair_0_failed : true'
+      steps:
+      - name: assess_repair_1
+        type: ai.agent
+        agent-id: ehr-native-assessor
+        inference-id: .anthropic-claude-4.5-sonnet-chat_completion
+        on-failure:
+          fallback:
+          - name: assess_repair_1_failed_set
+            type: data.set
+            with:
+              assess_repair_1_failed: true
+          continue: true
+        with:
+          message: '{{ steps.packet.output }}
+
+
+            <validation_feedback>Your previous draft failed these automatic checks. Return a complete corrected assessment.
+
+            {% for d in variables.first_check.validation.defects %}{% unless d.code contains ''critic_'' %}- [{{ d.code }}] {{ d.criterion_id }} {{ d.claim_id }}: {{ d.detail }}
+
+            {% endunless %}{% endfor %}</validation_feedback>
+
+
+            Assess every criterion and return the structured assessment.'
+          schema: *id002
+      - name: assess_repair_1_failed_next
+        type: if
+        condition: 'variables.assess_repair_1_failed : true'
+        steps:
+        - name: assess_repair_2
+          type: ai.agent
+          agent-id: ehr-native-assessor
+          inference-id: .moonshot-kimi-k3-chat_completion
+          with:
+            message: '{{ steps.packet.output }}
+
+
+              <validation_feedback>Your previous draft failed these automatic checks. Return a complete corrected assessment.
+
+              {% for d in variables.first_check.validation.defects %}{% unless d.code contains ''critic_'' %}- [{{ d.code }}] {{ d.criterion_id }} {{ d.claim_id }}: {{ d.detail }}
+
+              {% endunless %}{% endfor %}</validation_feedback>
+
+
+              Assess every criterion and return the structured assessment.'
+            schema: *id002
+        - name: assess_repair_2_answered
+          type: data.set
+          with:
+            assess_repair: ${{ steps.assess_repair_2.output.structured_output }}
+            assess_repair_model: kimi-k3@elastic
+        else:
+        - name: assess_repair_1_answered
+          type: data.set
+          with:
+            assess_repair: ${{ steps.assess_repair_1.output.structured_output }}
+            assess_repair_model: claude-sonnet-4.5@elastic
+      else:
+      - name: assess_repair_answered
+        type: data.set
+        with:
+          assess_repair: ${{ steps.assess_repair.output.structured_output }}
+          assess_repair_model: claude-sonnet-5@elastic
     - name: critic_repair
       type: ai.agent
       agent-id: ehr-native-critic
       inference-id: .zai-glm-5.3-chat_completion
       on-failure:
+        fallback:
+        - name: critic_repair_0_failed_set
+          type: data.set
+          with:
+            critic_repair_0_failed: true
         continue: true
       with:
-        message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in steps.assess_repair.output.structured_output.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+        message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in variables.assess_repair.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
         schema: *id003
+    - name: critic_repair_0_failed_next
+      type: if
+      condition: 'variables.critic_repair_0_failed : true'
+      steps:
+      - name: critic_repair_1
+        type: ai.agent
+        agent-id: ehr-native-critic
+        inference-id: .zai-glm-5-2-chat_completion
+        on-failure:
+          fallback:
+          - name: critic_repair_1_failed_set
+            type: data.set
+            with:
+              critic_repair_1_failed: true
+          continue: true
+        with:
+          message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in variables.assess_repair.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+          schema: *id003
+      - name: critic_repair_1_failed_next
+        type: if
+        condition: 'variables.critic_repair_1_failed : true'
+        steps:
+        - name: critic_repair_none
+          type: data.set
+          with:
+            critic_repair: null
+            critic_repair_model: none
+        else:
+        - name: critic_repair_1_answered
+          type: data.set
+          with:
+            critic_repair: ${{ steps.critic_repair_1.output.structured_output }}
+            critic_repair_model: glm-5.2@elastic
+      else:
+      - name: critic_repair_answered
+        type: data.set
+        with:
+          critic_repair: ${{ steps.critic_repair.output.structured_output }}
+          critic_repair_model: glm-5.3@elastic
     - name: use_repair
       type: data.set
       with:
-        model_output: ${{ steps.assess_repair.output.structured_output }}
-        critic_output: ${{ steps.critic_repair.output.structured_output }}
+        model_output: ${{ variables.assess_repair }}
+        critic_output: ${{ variables.critic_repair }}
+        assessor_model: '{{ variables.assess_repair_model }}'
+        critic_model: '{{ variables.critic_repair_model }}'
         repairs: 1
     else:
     - name: use_first
       type: data.set
       with:
-        model_output: ${{ steps.assess.output.structured_output }}
-        critic_output: ${{ steps.critic.output.structured_output }}
+        model_output: ${{ variables.assess }}
+        critic_output: ${{ variables.critic }}
+        assessor_model: '{{ variables.assess_model }}'
+        critic_model: '{{ variables.critic_model }}'
         repairs: 0
   - name: store
     type: elasticsearch.index
@@ -350,8 +574,8 @@ steps:
         repairs: ${{ variables.repairs }}
         policy_id: readiness-policy
         policy_version: '1'
-        assessor_model: claude-sonnet-5@elastic
-        critic_model: glm-5.3@elastic
+        assessor_model: '{{ variables.assessor_model }}'
+        critic_model: '{{ variables.critic_model }}'
   - name: stored
     type: elasticsearch.request
     with:
@@ -378,9 +602,9 @@ steps:
 
         1. Evidence: Elasticsearch searched this engagement''s records, using your own access ({{ variables.evidence | size }} evidence versions).
 
-        2. Draft findings with exact quotes: AI model Anthropic Claude Sonnet 5 (Elastic-hosted).
+        2. Draft findings with exact quotes: AI model {% case variables.assessor_model %}{% when ''claude-sonnet-5@elastic'' %}Anthropic Claude Sonnet 5{% when ''claude-sonnet-4.5@elastic'' %}Anthropic Claude Sonnet 4.5 (backup: the default model was unavailable){% when ''kimi-k3@elastic'' %}Moonshot Kimi K3 (backup: the default model was unavailable){% else %}none (unavailable){% endcase %} (Elastic-hosted).
 
-        3. Independent check of the draft: a second AI model from another vendor, z.ai GLM 5.3.
+        3. Independent check of the draft: a second AI model from another vendor, {% case variables.critic_model %}{% when ''glm-5.3@elastic'' %}z.ai GLM 5.3{% when ''glm-5.2@elastic'' %}z.ai GLM 5.2 (backup: the default model was unavailable){% else %}none (unavailable){% endcase %}.
 
         4. Readiness, quote checks, disputes and the pack: Elasticsearch rules (pipeline ehr-cloud-checks), no AI. Repairs: {{ variables.repairs }}.
 

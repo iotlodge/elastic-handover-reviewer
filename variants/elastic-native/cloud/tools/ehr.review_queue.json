@@ -1,0 +1,13 @@
+{
+  "id": "ehr.review_queue",
+  "type": "esql",
+  "description": "The review queue: assessments waiting for a delivery lead's decision (latest revision of each engagement, no decision recorded yet), newest first, with who ran each one.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "query": "FROM ehr-cloud-assessments, ehr-cloud-records | STATS awaiting = MAX(CASE(lifecycle == \"awaiting_approval\", 1, 0)), decided = MAX(CASE(kind == \"decision\", 1, 0)), engagement_id = MAX(engagement_id), revision = MAX(revision), readiness = MAX(readiness), disputed_claims = MAX(disputed_claims), unresolved_findings = MAX(unresolved_findings), run_by = MAX(submitted_by), run_at = MAX(created_at) BY assessment_id | INLINE STATS latest_revision = MAX(revision) BY engagement_id | WHERE awaiting == 1 AND decided == 0 AND revision == latest_revision | KEEP assessment_id, engagement_id, revision, readiness, disputed_claims, unresolved_findings, run_by, run_at | SORT run_at DESC | LIMIT 20",
+    "params": {}
+  }
+}

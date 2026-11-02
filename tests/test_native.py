@@ -337,6 +337,7 @@ def test_cloud_workflows_have_no_write_paths_except_their_own_records():
             yield s
             yield from walk(s.get("steps", []))
             yield from walk(s.get("else", []))
+            yield from walk(s.get("on-failure", {}).get("fallback", []))
 
     for wf in workflows(S.native_assessor_model, S.native_critic_model, S.clock.isoformat()).values():
         for s in walk(wf["steps"]):
@@ -347,6 +348,35 @@ def test_cloud_workflows_have_no_write_paths_except_their_own_records():
                 assert s["with"]["method"] in {"GET", "POST"} and "_security" not in s["with"]["path"]  # never echo identity
                 if s["with"]["method"] == "POST":
                     assert s["with"]["path"].endswith("/_simulate")
+
+
+def test_cloud_assess_falls_back_to_other_models_from_other_vendors():
+    """D43: a model refused by its trial quota hands over to the next; assessor and critic vendors never overlap."""
+    from elastic_handover.llm import get_spec
+    from elastic_handover.native.cloud import ASSESSOR_BACKUPS, CRITIC_BACKUPS, WF_ASSESS, model_chain, workflows
+
+    def walk(steps):
+        for s in steps:
+            yield s
+            yield from walk(s.get("steps", []))
+            yield from walk(s.get("else", []))
+            yield from walk(s.get("on-failure", {}).get("fallback", []))
+
+    assessors = model_chain(S.native_assessor_model, ASSESSOR_BACKUPS)
+    critics = model_chain(S.native_critic_model, CRITIC_BACKUPS)
+    assert len(assessors) == 3 and len(critics) == 2
+    assert not {get_spec(m).provider for m in assessors} & {get_spec(m).provider for m in critics}
+    steps = list(walk(workflows(S.native_assessor_model, S.native_critic_model, S.clock.isoformat())[WF_ASSESS]["steps"]))
+    agents = [s for s in steps if s["type"] == "ai.agent"]
+    ids = lambda prefix: [s["inference-id"] for s in agents if s["name"].split("_")[0] == prefix and ("repair" in s["name"]) is False]  # noqa: E731
+    assert ids("assess") == [get_spec(m).model_id for m in assessors]
+    assert ids("critic") == [get_spec(m).model_id for m in critics]
+    for s in agents:
+        last_assessor = s["inference-id"] == get_spec(assessors[-1]).model_id and s["name"].startswith("assess")
+        # the last assessor has no fallback: if every assessor is refused the run fails and stores nothing
+        assert ("on-failure" in s) is not last_assessor
+    store = next(s for s in steps if s["name"] == "store")["with"]["document"]
+    assert store["assessor_model"] == "{{ variables.assessor_model }}" and store["critic_model"] == "{{ variables.critic_model }}"
 
 
 def test_tester_roles_are_least_privilege():
@@ -379,3 +409,18 @@ def test_trial_quota_is_a_recoverable_error_with_retry_time(deps, clone):
     st = run_native(deps, kb, engagement_id=clone, user_id="u-ada")
     assert st["error"]["kind"] == "model_quota" and st["error"]["retry_after_s"] == 35 * 60 + 48
     assert "assessment_id" not in st  # no draft is stored for a platform limit
+
+
+def test_front_door_review_queue_is_read_only_and_offered_first():
+    from elastic_handover.native.cloud import REVIEWER_INSTRUCTIONS, reviewer_agent, reviewer_tools
+
+    tools = {t["id"]: t for t in reviewer_tools()}
+    q = tools["ehr.review_queue"]
+    assert q["type"] == "esql" and q["configuration"]["query"].startswith("FROM ehr-cloud-assessments, ehr-cloud-records ")
+    assert 'lifecycle == "awaiting_approval"' in q["configuration"]["query"] and "latest_revision" in q["configuration"]["query"]
+    assert "ehr.review_queue" in reviewer_agent()["configuration"]["tools"][0]["tool_ids"]
+    assert "call ehr.review_queue first" in REVIEWER_INSTRUCTIONS
+    # only the decision, release and evidence workflows change anything, and each asks the person first
+    for t in tools.values():
+        if t["type"] == "workflow" and t["id"] != "ehr.assess_engagement":
+            assert t["confirmation"]["askUser"] == "always"

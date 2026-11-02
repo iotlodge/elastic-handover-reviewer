@@ -21,7 +21,7 @@
 | Tester → evidence (mode 3) | Kibana roles `ehr_cloud_consultant` / `ehr_cloud_lead`: document-level security limited to the synthetic customers, run-only workflow access (no edit), no cluster or pipeline administration | `variants/elastic-native/cloud/roles/` | `test_native::test_tester_roles_are_least_privilege` |
 | Stored assessment → statuses (mode 3) | `index.final_pipeline` recomputes readiness, citations and the pack on every write, whatever the writer sends | `ehr-cloud-assessment` pipeline | `test_cloud_checks::test_painless_checks_match_python_*` |
 | Person → decision / release (mode 3) | Only the lead role may create decision records (index privilege). The pipeline stamps the real user and refuses: approver = submitter, a missing reason, unacknowledged disputes, an approval when the assessment is not awaiting approval, or an assessment re-derived from current evidence that differs. Release requires a valid approval with the same hash and unchanged evidence. Ids are create-only | `ehr-cloud-record` pipeline, roles | `test_cloud_checks::test_decision_rules_*`, `test_export_rules_*`, live refusals |
-| Front-door agent → actions (mode 3) | Tools are the four workflows and two read-only lookups; decisions, releases and evidence need on-screen confirmation. **Not** a control: Elasticsearch enforces the rules whoever calls the workflows | `native/cloud.py::reviewer_agent` | D41 |
+| Front-door agent → actions (mode 3) | Tools are the four workflows and three read-only lookups (engagements, assessment status, the review queue); decisions, releases and evidence need on-screen confirmation. **Not** a control: Elasticsearch enforces the rules whoever calls the workflows | `native/cloud.py::reviewer_agent` | D41 |
 
 ## Prompt injection
 

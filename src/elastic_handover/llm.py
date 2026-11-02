@@ -25,7 +25,7 @@ class ModelSpec:
     key: str
     # "elastic-*": Elastic Inference Service models, called only by the Elastic-native variant's workflow (via
     # Agent Builder `inference-id`), never by `structured_call`. Provider = the upstream model vendor.
-    provider: Literal["anthropic", "openai", "elastic-zai", "elastic-qwen", "elastic-anthropic"]
+    provider: Literal["anthropic", "openai", "elastic-zai", "elastic-qwen", "elastic-anthropic", "elastic-moonshot"]
     model_id: str
     pinned: bool  # True when model_id is an immutable snapshot rather than a moving alias
     effort: str
@@ -113,6 +113,38 @@ MODELS: dict[str, ModelSpec] = {
         max_output_tokens=0,
         price_per_mtok=(3.00, 8.40),
         note="Qwen 3.8 2.4T A95B on the Elastic Inference Service; model_id is the EIS inference endpoint ID.",
+    ),
+    # Backup assessors for mode 3 (D43): each EIS model has its own trial quota, so the cloud workflow falls
+    # back to these when the default assessor is refused. Prices not verified (the pricing table did not load).
+    "claude-sonnet-4.5@elastic": ModelSpec(
+        key="claude-sonnet-4.5@elastic",
+        provider="elastic-anthropic",
+        model_id=".anthropic-claude-4.5-sonnet-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,
+        price_per_mtok=None,
+        note="Anthropic Claude Sonnet 4.5 on the Elastic Inference Service (Elastic-hosted; no personal key).",
+    ),
+    "glm-5.2@elastic": ModelSpec(
+        key="glm-5.2@elastic",
+        provider="elastic-zai",
+        model_id=".zai-glm-5-2-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,
+        price_per_mtok=None,
+        note="z.ai GLM 5.2 on the Elastic Inference Service; model_id is the EIS inference endpoint ID.",
+    ),
+    "kimi-k3@elastic": ModelSpec(
+        key="kimi-k3@elastic",
+        provider="elastic-moonshot",
+        model_id=".moonshot-kimi-k3-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,
+        price_per_mtok=None,
+        note="Moonshot Kimi K3 on the Elastic Inference Service; model_id is the EIS inference endpoint ID.",
     ),
 }
 

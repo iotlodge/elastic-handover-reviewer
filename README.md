@@ -206,7 +206,7 @@ tests/                     unit and integration tests (AI calls stubbed; no cost
 - **Elastic Cloud:**
   - Both variants run on an Elastic Cloud trial deployment (9.5.5).
   - The Elastic-native variant uses Elastic-hosted models: Claude Sonnet 5 and GLM 5.3. An assessment costs about $0.34 and takes about 2 minutes, against about $0.01 and 1 minute for the primary variant.
-  - Kibana stops any single AI answer after 5 minutes, and the trial limits how much each model can be used per hour (D39, D42).
+  - Kibana stops any single AI answer after 5 minutes, and the trial limits how much each model can be used per hour (D39, D42). In the cloud walkthrough, a refused model hands over to a backup automatically: Claude Sonnet 4.5 or Kimi K3 for drafting, GLM 5.2 for checking (D43).
 - **Elastic-native evaluation:** two evaluation attempts were stopped by infrastructure, a revoked key and the trial quota. Both are kept, marked **invalid**. A clean run is pending. Every case in them that received both AI answers passed.
 - **Cloud walkthrough (mode 3):**
   - The checks run as Elasticsearch rules. They are proven identical to the Python checks by a parity test.

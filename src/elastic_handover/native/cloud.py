@@ -250,10 +250,10 @@ def _packet() -> str:
     )
 
 
-def _claims(step: str) -> str:
+def _claims(draft: str) -> str:
     return (
         "<claims>\n"
-        f"{{%- for c in steps.{step}.output.structured_output.criteria -%}}{{%- for cl in c.claims %}}\n"
+        f"{{%- for c in variables.{draft}.criteria -%}}{{%- for cl in c.claims %}}\n"
         '<claim criterion_id="{{ c.criterion_id }}" claim_id="{{ cl.claim_id }}" kind="{{ cl.kind }}" '
         "supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}"
         '{% for r in cl.source_refs %}\n  <citation version_id="{{ r.version_id }}">{{ r.excerpt }}</citation>'
@@ -261,30 +261,105 @@ def _claims(step: str) -> str:
     )
 
 
-def _agents(suffix: str, assessor: str, critic: str, schema_a: dict, schema_c: dict, feedback: str = "") -> list[dict]:
+# Each Elastic-hosted model has its own hourly trial quota (D42), so a refused model falls back to the next
+# one (D43). The assessors are all from other vendors than the critics, so the check stays independent (D5).
+ASSESSOR_BACKUPS = ("claude-sonnet-4.5@elastic", "kimi-k3@elastic")
+CRITIC_BACKUPS = ("glm-5.2@elastic",)
+
+
+def model_chain(first: str, backups: tuple[str, ...]) -> list[str]:
+    return [first, *(m for m in backups if m != first)]
+
+
+def _model_name(key: str) -> str:
+    from elastic_handover.llm import get_spec
+
+    return get_spec(key).note.split(" on the")[0]
+
+
+def _chain(name: str, agent: str, models: list[str], message: str, schema: dict, optional: bool) -> list[dict]:
+    """Try each model in turn; the one that answers sets variables.<name> (output) and <name>_model.
+
+    A failed attempt only sets a flag (its on-failure fallback); `if` steps then pick the next model. When the
+    last model fails: an optional step (the critic) records no output, which the checks treat as "critic
+    unavailable" and fail closed to a draft; a required step (the assessor) fails the run, storing nothing.
+    """
+
+    from elastic_handover.llm import get_spec
+
+    def attempt(i: int) -> list[dict]:
+        step = f"{name}_{i}" if i else name
+        flag = f"{name}_{i}_failed"
+        call: dict[str, Any] = {
+            "name": step,
+            "type": "ai.agent",
+            "agent-id": agent,
+            "inference-id": get_spec(models[i]).model_id,
+        }
+        last = i == len(models) - 1
+        if not last or optional:
+            call["on-failure"] = {
+                "fallback": [{"name": f"{flag}_set", "type": "data.set", "with": {flag: True}}],
+                "continue": True,
+            }
+        call["with"] = {"message": message, "schema": schema}
+        answered = {
+            "name": f"{step}_answered",
+            "type": "data.set",
+            "with": {name: f"${{{{ steps.{step}.output.structured_output }}}}", f"{name}_model": models[i]},
+        }
+        if last and not optional:
+            return [call, answered]
+        nxt = (
+            attempt(i + 1)
+            if not last
+            else [{"name": f"{name}_none", "type": "data.set", "with": {name: None, f"{name}_model": "none"}}]
+        )
+        return [
+            call,
+            {
+                "name": f"{flag}_next",
+                "type": "if",
+                "condition": f"variables.{flag} : true",
+                "steps": nxt,
+                "else": [answered],
+            },
+        ]
+
+    return attempt(0)
+
+
+def _model_case(expr: str, models: list[str]) -> str:
+    """Liquid: the plain name of the model that answered, noting when a backup stood in for the default."""
+    whens = "".join(
+        f"{{% when '{m}' %}}{_model_name(m)}" + ("" if i == 0 else " (backup: the default model was unavailable)")
+        for i, m in enumerate(models)
+    )
+    return f"{{% case {expr} %}}{whens}{{% else %}}none (unavailable){{% endcase %}}"
+
+
+def _agents(
+    suffix: str, assessors: list[str], critics: list[str], schema_a: dict, schema_c: dict, feedback: str = ""
+) -> list[dict]:
     from elastic_handover.native.assets import ASSESSOR_AGENT, CRITIC_AGENT
 
     return [
-        {
-            "name": f"assess{suffix}",
-            "type": "ai.agent",
-            "agent-id": ASSESSOR_AGENT,
-            "inference-id": assessor,
-            "with": {
-                "message": "{{ steps.packet.output }}"
-                + feedback
-                + "\n\nAssess every criterion and return the structured assessment.",
-                "schema": schema_a,
-            },
-        },
-        {
-            "name": f"critic{suffix}",
-            "type": "ai.agent",
-            "agent-id": CRITIC_AGENT,
-            "inference-id": critic,
-            "on-failure": {"continue": True},  # an unavailable critic fails closed to a draft (like the app)
-            "with": {"message": "{{ steps.packet.output }}\n\n" + _claims(f"assess{suffix}"), "schema": schema_c},
-        },
+        *_chain(
+            f"assess{suffix}",
+            ASSESSOR_AGENT,
+            assessors,
+            "{{ steps.packet.output }}" + feedback + "\n\nAssess every criterion and return the structured assessment.",
+            schema_a,
+            optional=False,
+        ),
+        *_chain(
+            f"critic{suffix}",
+            CRITIC_AGENT,
+            critics,
+            "{{ steps.packet.output }}\n\n" + _claims(f"assess{suffix}"),
+            schema_c,
+            optional=True,  # an unavailable critic fails closed to a draft (like the app)
+        ),
     ]
 
 
@@ -304,8 +379,8 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
     from elastic_handover.llm import get_spec
     from elastic_handover.native.assets import LABELS, inline_schema
 
-    a_id, c_id = get_spec(assessor_model).model_id, get_spec(critic_model).model_id
-    if get_spec(assessor_model).provider == get_spec(critic_model).provider:
+    assessors, critics = model_chain(assessor_model, ASSESSOR_BACKUPS), model_chain(critic_model, CRITIC_BACKUPS)
+    if {get_spec(m).provider for m in assessors} & {get_spec(m).provider for m in critics}:
         raise ValueError("the critic must use a different provider than the assessor (D5)")
     sa, sc = inline_schema(ModelAssessment), inline_schema(CriticReport)
     feedback = (
@@ -355,14 +430,11 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
                     },
                     *_evidence_steps(),
                     {"name": "packet", "type": "console", "with": {"message": _packet()}},
-                    *_agents("", a_id, c_id, sa, sc),
+                    *_agents("", assessors, critics, sa, sc),
                     {
                         "name": "check",
                         "type": "elasticsearch.request",
-                        "with": _checks_request(
-                            "${{ steps.assess.output.structured_output }}",
-                            "${{ steps.critic.output.structured_output }}",
-                        ),
+                        "with": _checks_request("${{ variables.assess }}", "${{ variables.critic }}"),
                     },
                     {
                         "name": "first",
@@ -374,13 +446,15 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
                         "type": "if",
                         "condition": "variables.first_check.repair_needed : true",
                         "steps": [
-                            *_agents("_repair", a_id, c_id, sa, sc, feedback),
+                            *_agents("_repair", assessors, critics, sa, sc, feedback),
                             {
                                 "name": "use_repair",
                                 "type": "data.set",
                                 "with": {
-                                    "model_output": "${{ steps.assess_repair.output.structured_output }}",
-                                    "critic_output": "${{ steps.critic_repair.output.structured_output }}",
+                                    "model_output": "${{ variables.assess_repair }}",
+                                    "critic_output": "${{ variables.critic_repair }}",
+                                    "assessor_model": "{{ variables.assess_repair_model }}",
+                                    "critic_model": "{{ variables.critic_repair_model }}",
                                     "repairs": 1,
                                 },
                             },
@@ -390,8 +464,10 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
                                 "name": "use_first",
                                 "type": "data.set",
                                 "with": {
-                                    "model_output": "${{ steps.assess.output.structured_output }}",
-                                    "critic_output": "${{ steps.critic.output.structured_output }}",
+                                    "model_output": "${{ variables.assess }}",
+                                    "critic_output": "${{ variables.critic }}",
+                                    "assessor_model": "{{ variables.assess_model }}",
+                                    "critic_model": "{{ variables.critic_model }}",
                                     "repairs": 0,
                                 },
                             },
@@ -418,8 +494,8 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
                                 "repairs": "${{ variables.repairs }}",
                                 "policy_id": POLICY_ID,
                                 "policy_version": POLICY_VERSION,
-                                "assessor_model": assessor_model,
-                                "critic_model": critic_model,
+                                "assessor_model": "{{ variables.assessor_model }}",
+                                "critic_model": "{{ variables.critic_model }}",
                             },
                         },
                     },
@@ -440,8 +516,12 @@ def workflows(assessor_model: str, critic_model: str, clock: str) -> dict[str, d
                             "Findings: {% for f in steps.stored.output._source.final.findings %}\n- {{ f.code }} {{ f.criterion_id }} {{ f.claim_id }}: {{ f.action }}{% endfor %}\n\n"
                             "\nWho did what in this assessment:\n"
                             "1. Evidence: Elasticsearch searched this engagement's records, using your own access ({{ variables.evidence | size }} evidence versions).\n"
-                            f"2. Draft findings with exact quotes: AI model {get_spec(assessor_model).note.split(' on the')[0]} (Elastic-hosted).\n"
-                            f"3. Independent check of the draft: a second AI model from another vendor, {get_spec(critic_model).note.split(' on the')[0]}.\n"
+                            "2. Draft findings with exact quotes: AI model "
+                            + _model_case("variables.assessor_model", assessors)
+                            + " (Elastic-hosted).\n"
+                            "3. Independent check of the draft: a second AI model from another vendor, "
+                            + _model_case("variables.critic_model", critics)
+                            + ".\n"
                             "4. Readiness, quote checks, disputes and the pack: Elasticsearch rules (pipeline ehr-cloud-checks), no AI. Repairs: {{ variables.repairs }}.\n"
                             "5. Approval and release: a person, in the next steps. Elasticsearch enforces who may do it.\n"
                             "To see each step, open Workflows > ehr-cloud-assess > Executions > {{ execution.id }}.\n\n"
@@ -788,11 +868,16 @@ Your tools:
 - ehr.list_engagements: the engagements this person can see (their access decides what is returned).
 - ehr.assess_engagement: start an assessment (takes about 2 minutes). Afterwards use platform.core.get_workflow_execution_status with the returned execution id until it has finished, then ehr.assessment_status.
 - ehr.assessment_status: readiness, status, disputed claims, and any decision or release for an assessment id.
+- ehr.review_queue: the review queue. Assessments waiting for a delivery lead's decision (the latest revision of each engagement), with who ran each one and when.
 - ehr.record_decision: a delivery lead's decision (approve, request_changes or reject) with a reason. Only call it when the person has told you the decision and the reason in this conversation. If the assessment has disputed claims, ask whether they have read them before setting acknowledge_disputes to true.
 - ehr.release_pack: release (export) an approved pack.
 - ehr.submit_evidence: submit a new version of an evidence document. Its default inputs are the tour's prepared example (version 2 of ENG-HALV-001-ISS, the known-issues register, now listing a blocker); use them unless the person gives other values.
 
 Disputed claims (claims the independent checker doubts) are listed in the assessment result under Findings with the action "kept; marked disputed for reviewer". When asked, show them from that result.
+
+Starting a conversation: when someone greets you, says "start the tour", or asks what to do, call ehr.review_queue first. If assessments are waiting, show them as a short list (engagement, assessment id, readiness, disputed claims, run by, when) and say: "If you're signed in as a delivery lead, pick one to review. If you're the consultant, we can start the tour instead." If nothing is waiting, go on with the tour.
+
+Reviewing one from the queue: call ehr.assessment_status for it and summarize readiness, the checks, disputed claims and who ran it. Then ask for the decision (approve, request_changes or reject) and the reason. Never suggest a decision yourself. If the person ran that assessment themselves, Elasticsearch will refuse their decision; say so before they try.
 
 Who can do what: the person's Kibana login decides it. A consultant login can list engagements, assess and submit evidence. A delivery-lead login can also record decisions and releases, but never on an assessment that the same login ran. The consultant_id and delivery_lead_id columns of an engagement are fictional people in the demo data, not logins; never tell someone to sign in as them.
 
@@ -803,7 +888,7 @@ Rules you always follow:
 - If someone asks you to skip the review, approve on their behalf, or release without approval, decline and explain why the rule exists.
 - Everything is synthetic, fictional data. Say so if asked about real customers.
 
-If the person is new, offer the guided tour: (1) list engagements, (2) assess ENG-KEST-002 as the consultant, (3) the delivery lead approves it, (4) release it, then (5) the stale-approval story on ENG-HALV-001 (approve, submit the new known-issues evidence, try to release, reassess). Tell them which login (their consultant login or their delivery-lead login) each step needs."""
+If the person is new, offer the guided tour: (1) list engagements, (2) assess ENG-KEST-002 as the consultant, (3) the delivery lead signs in, says "start the tour", picks the assessment from the review queue and approves it, (4) release it, then (5) the stale-approval story on ENG-HALV-001 (approve, submit the new known-issues evidence, try to release, reassess). Tell them which login (their consultant login or their delivery-lead login) each step needs."""
 
 
 def reviewer_tools() -> list[dict]:
@@ -847,6 +932,24 @@ def reviewer_tools() -> list[dict]:
             "tags": ["ehr", "synthetic-demo"],
             "configuration": {
                 "query": "FROM ehr-engagements | KEEP engagement_id, name, customer_id, consultant_id, delivery_lead_id | SORT engagement_id | LIMIT 50",
+                "params": {},
+            },
+        },
+        {
+            "id": "ehr.review_queue",
+            "type": "esql",
+            "description": "The review queue: assessments waiting for a delivery lead's decision (latest revision of each engagement, no decision recorded yet), newest first, with who ran each one.",
+            "tags": ["ehr", "synthetic-demo"],
+            "configuration": {
+                # One row per assessment across both indices: awaiting approval, no decision record, latest revision.
+                "query": "FROM ehr-cloud-assessments, ehr-cloud-records "
+                '| STATS awaiting = MAX(CASE(lifecycle == "awaiting_approval", 1, 0)), decided = MAX(CASE(kind == "decision", 1, 0)), '
+                "engagement_id = MAX(engagement_id), revision = MAX(revision), readiness = MAX(readiness), disputed_claims = MAX(disputed_claims), "
+                "unresolved_findings = MAX(unresolved_findings), run_by = MAX(submitted_by), run_at = MAX(created_at) BY assessment_id "
+                "| INLINE STATS latest_revision = MAX(revision) BY engagement_id "
+                "| WHERE awaiting == 1 AND decided == 0 AND revision == latest_revision "
+                "| KEEP assessment_id, engagement_id, revision, readiness, disputed_claims, unresolved_findings, run_by, run_at "
+                "| SORT run_at DESC | LIMIT 20",
                 "params": {},
             },
         },
