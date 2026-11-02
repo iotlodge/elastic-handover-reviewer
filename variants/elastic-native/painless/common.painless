@@ -1,0 +1,123 @@
+// Shared helpers, prepended to every processor script (Painless functions cannot be shared across
+// processors). They reproduce Python's text conventions so results are byte-identical to the app:
+// repr() of values, str() of fact values, isoformat() of UTC datetimes, json.dumps(sort_keys=True,
+// separators=(",", ":")) for hashing. Generated pipelines: elastic_handover/native/cloud.py.
+
+String pyFloat(double d) {
+  if (d == Math.floor(d) && Math.abs(d) < 1e16) { return Long.toString((long) d) + '.0'; }
+  return Double.toString(d);
+}
+
+String pyRepr(def v) {
+  if (v == null) { return 'None'; }
+  if (v instanceof Boolean) { return v ? 'True' : 'False'; }
+  if (v instanceof String) { return "'" + v + "'"; }
+  if (v instanceof Double || v instanceof Float) { return pyFloat(((Number) v).doubleValue()); }
+  if (v instanceof Number) { return v.toString(); }
+  if (v instanceof List) {
+    List parts = new ArrayList();
+    for (def x : v) { parts.add(pyRepr(x)); }
+    return '[' + String.join(', ', parts) + ']';
+  }
+  return v.toString();
+}
+
+ZonedDateTime dt(def s) { return ZonedDateTime.parse(s.toString()); }
+
+// Python datetime.isoformat() for the fixture timestamps (UTC, whole seconds or microseconds)
+String pyIso(def s) {
+  ZonedDateTime z = dt(s);
+  String base = String.format('%04d-%02d-%02dT%02d:%02d:%02d', new def[] {z.getYear(), z.getMonthValue(), z.getDayOfMonth(), z.getHour(), z.getMinute(), z.getSecond()});
+  int micros = z.getNano() / 1000;
+  if (micros != 0) { base += '.' + String.format('%06d', new def[] {micros}); }
+  String off = z.getOffset().getId();
+  return base + (off == 'Z' ? '+00:00' : off);
+}
+
+// str() of a Python fact value: keyword, float, bool or aware datetime
+String pyStr(def v, boolean isDate) {
+  if (isDate) { return pyIso(v).replace('T', ' '); }
+  if (v instanceof Boolean) { return v ? 'True' : 'False'; }
+  if (v instanceof Number) { return pyFloat(((Number) v).doubleValue()); }
+  return v.toString();
+}
+
+String jsonStr(String s) {
+  StringBuilder b = new StringBuilder('"');
+  for (int i = 0; i < s.length(); i++) {
+    char c = s.charAt(i);
+    if (c == (char) 34) { b.append('\\"'); }
+    else if (c == (char) 92) { b.append('\\\\'); }
+    else if (c == (char) 10) { b.append('\\n'); }
+    else if (c == (char) 13) { b.append('\\r'); }
+    else if (c == (char) 9) { b.append('\\t'); }
+    else if (c == (char) 8) { b.append('\\b'); }
+    else if (c == (char) 12) { b.append('\\f'); }
+    else if ((int) c < 32 || (int) c > 126) {
+      String h = Integer.toHexString((int) c);
+      b.append('\\u');
+      for (int k = h.length(); k < 4; k++) { b.append('0'); }
+      b.append(h);
+    }
+    else { b.append(c); }
+  }
+  return b.append('"').toString();
+}
+
+String canon(def v) {
+  if (v == null) { return 'null'; }
+  if (v instanceof Boolean) { return v ? 'true' : 'false'; }
+  if (v instanceof String) { return jsonStr(v); }
+  if (v instanceof Double || v instanceof Float) { return pyFloat(((Number) v).doubleValue()); }
+  if (v instanceof Number) { return v.toString(); }
+  if (v instanceof Map) {
+    List keys = new ArrayList(v.keySet());
+    keys.sort((a, b) -> a.compareTo(b));
+    List parts = new ArrayList();
+    for (def k : keys) { parts.add(jsonStr(k) + ':' + canon(v.get(k))); }
+    return '{' + String.join(',', parts) + '}';
+  }
+  if (v instanceof List) {
+    List parts = new ArrayList();
+    for (def x : v) { parts.add(canon(x)); }
+    return '[' + String.join(',', parts) + ']';
+  }
+  return jsonStr(v.toString());
+}
+
+String sha(String s) { return 'sha256:' + s.sha256(); }
+
+// assessment.resolve_ref: [SourceRef map or null, reason]
+List resolveRef(Map ref, Map byVersion) {
+  Map a = byVersion.get(ref.get('version_id'));
+  if (a == null) { return [null, 'unknown_version']; }
+  String content = a.get('content');
+  if (content == null) { return [null, 'content_unavailable']; }
+  String ex = ref.get('excerpt');
+  if (ex.trim().isEmpty()) { return [null, 'empty_excerpt']; }
+  if (ex.length() > 600) { return [null, 'excerpt_too_long']; }
+  int start = content.indexOf(ex);
+  if (start < 0) { return [null, 'excerpt_not_found']; }
+  int end = start + ex.length();
+  def section = null;
+  for (def s : a.getOrDefault('sections', [])) {
+    if (s.get('start') <= start && end <= s.get('end')) { section = s.get('section_id'); break; }
+  }
+  Map out = new HashMap();
+  out.put('artifact_id', a.get('artifact_id'));
+  out.put('version', a.get('version'));
+  out.put('content_hash', a.get('content_hash') == null ? '' : a.get('content_hash'));
+  out.put('section_id', section);
+  out.put('start', start);
+  out.put('end', end);
+  out.put('excerpt', ex);
+  return [out, 'ok'];
+}
+
+Map defect(String code, def criterionId, def claimId, String detail, boolean blocking) {
+  Map d = new HashMap();
+  d.put('code', code); d.put('criterion_id', criterionId); d.put('claim_id', claimId);
+  d.put('detail', detail); d.put('blocking_if_unresolved', blocking);
+  return d;
+}
+

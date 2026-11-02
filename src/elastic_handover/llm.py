@@ -23,7 +23,9 @@ from elastic_handover.config import ConfigError, Settings, get_settings
 @dataclass(frozen=True)
 class ModelSpec:
     key: str
-    provider: Literal["anthropic", "openai"]
+    # "elastic-*": Elastic Inference Service models, called only by the Elastic-native variant's workflow (via
+    # Agent Builder `inference-id`), never by `structured_call`. Provider = the upstream model vendor.
+    provider: Literal["anthropic", "openai", "elastic-zai", "elastic-qwen", "elastic-anthropic"]
     model_id: str
     pinned: bool  # True when model_id is an immutable snapshot rather than a moving alias
     effort: str
@@ -79,6 +81,38 @@ MODELS: dict[str, ModelSpec] = {
         price_per_mtok=(0.20, 1.25),
         note="Dated OpenAI snapshot. Price from developers.openai.com/api/docs/models/gpt-5.4-nano, "
         "consulted 2026-11-01.",
+    ),
+    # Elastic-native variant (Phase 6): Elastic-hosted models, owner decision D33. Cheapest chat models
+    # provisioned on the trial deployment; prices from cloud.elastic.co/cloud-pricing-table (EIS), 2026-11-01.
+    "glm-5.3@elastic": ModelSpec(
+        key="glm-5.3@elastic",
+        provider="elastic-zai",
+        model_id=".zai-glm-5.3-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,  # set by Agent Builder
+        price_per_mtok=(2.10, 6.16),
+        note="z.ai GLM 5.3 on the Elastic Inference Service; model_id is the EIS inference endpoint ID.",
+    ),
+    "claude-sonnet-5@elastic": ModelSpec(
+        key="claude-sonnet-5@elastic",
+        provider="elastic-anthropic",
+        model_id=".anthropic-claude-5-sonnet-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,
+        price_per_mtok=(3.00, 14.00),
+        note="Anthropic Claude Sonnet 5 on the Elastic Inference Service (Elastic-hosted; no personal key).",
+    ),
+    "qwen-3.8@elastic": ModelSpec(
+        key="qwen-3.8@elastic",
+        provider="elastic-qwen",
+        model_id=".qwen-3.8-2.4t-a95b-chat_completion",
+        pinned=False,
+        effort="default",
+        max_output_tokens=0,
+        price_per_mtok=(3.00, 8.40),
+        note="Qwen 3.8 2.4T A95B on the Elastic Inference Service; model_id is the EIS inference endpoint ID.",
     ),
 }
 
@@ -137,6 +171,8 @@ def structured_call[T: BaseModel](
     settings = settings or get_settings()
     if spec.provider == "anthropic":
         return _anthropic(spec, system, user, output_model, settings)
+    if spec.provider.startswith("elastic-"):
+        raise ConfigError(f"{spec.key} runs inside the Elastic-native workflow, not through structured_call")
     return _openai(spec, system, user, output_model, settings)
 
 

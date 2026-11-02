@@ -1,0 +1,16 @@
+{
+  "run_set_id": "rs-20261102T003757-5b964c",
+  "variant": "elastic-native",
+  "recorded_at": "2026-11-02T00:56:10.445301+00:00",
+  "manifest_version": "1",
+  "fixture_fingerprint": "sha256:1eb6e44f53e0e80208c4f474470ebf2ed0f54d64b14ba3ca810dadae0537d405",
+  "code_revision": "0937dee275d7-dirty+ef6959d80943",
+  "lock_fingerprint": "sha256:3b216fdc4412552174752899bed47608c20452d29991adcf68b3900c8399c77f",
+  "clock": "2026-06-30T12:00:00Z",
+  "profile": "cloud",
+  "assessor_model": "claude-sonnet-5@elastic",
+  "critic_model": "glm-5.3@elastic",
+  "critic_policy": "flag",
+  "assets_version": "sha256:d8f4227950bcf31c",
+  "invalid": "the Elastic trial quota for the hosted models was exhausted mid-run (HTTP 429 on GLM 5.3 from the first cases, then Sonnet 5); every case that received both model answers passed (16), every failure was a 429"
+}

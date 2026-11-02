@@ -1,0 +1,18 @@
+{
+  "id": "ehr.assessment_status",
+  "type": "esql",
+  "description": "Status of one cloud assessment by id: readiness, status, checks, disputed claims, who ran it, plus any decision or release records.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "query": "FROM ehr-cloud-assessments, ehr-cloud-records METADATA _index | WHERE assessment_id == ?assessment_id | KEEP _index, assessment_id, engagement_id, readiness, lifecycle, checks_passed, disputed_claims, unresolved_findings, submitted_by, created_at, kind, decision, reason, actor, decided_at | SORT _index | LIMIT 10",
+    "params": {
+      "assessment_id": {
+        "type": "string",
+        "description": "The assessment id (the assessment run's workflow execution id)."
+      }
+    }
+  }
+}

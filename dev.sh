@@ -8,7 +8,8 @@
 # Variants
 #   VARIANT=hardened (default)    primary LangGraph workflow with trust controls and human approval
 #   VARIANT=baseline              one model call, no controls; kept for before/after comparison
-#   VARIANT=elastic-native        secondary Elastic Agent Builder + Workflows variant (Phase 6, not built yet)
+#   VARIANT=elastic-native        secondary variant on Elastic Cloud: Elastic Workflow + Agent Builder agents on
+#                                 Elastic-hosted models; same checks and approval (needs EHR_PROFILE=cloud)
 #   CRITIC=gpt-5.4-mini           optional: stronger independent critic for this run (default gpt-5.4-nano)
 #
 # Everything here operates on synthetic demo data only. Secrets are never printed.
@@ -32,10 +33,14 @@ require_local() {
   [[ "$(profile)" == "local" ]] || die "this command manages the local docker stack; EHR_PROFILE is not 'local'"
 }
 
+require_cloud() {
+  [[ "$(profile)" == "cloud" ]] || die "the Elastic-native variant runs on Elastic Cloud; set EHR_PROFILE=cloud in .env"
+}
+
 require_variant_supported() {
   case "$VARIANT" in
     hardened|baseline) ;;
-    elastic-native) die "the Elastic Agent Builder + Workflows variant is planned for Phase 6 and not implemented yet" ;;
+    elastic-native) require_cloud ;;
     *) die "unknown VARIANT '$VARIANT' (hardened | baseline | elastic-native)" ;;
   esac
 }
@@ -53,6 +58,8 @@ First run and stack
   reset                 delete and reload ONLY the synthetic demo indices (asks for confirmation)
   destroy               remove containers AND volumes (asks for confirmation)
   profile               show whether the app targets the local stack or Elastic Cloud
+  native-deploy         Elastic Cloud: create/update the Agent Builder agents and the workflow (idempotent)
+  native-check          Elastic Cloud: models provisioned, agents tool-less, workflow current, key least-privilege
 
 Using the reviewer
   web                   start the UI and API on http://127.0.0.1:8000 (API docs: /api/docs)
@@ -67,7 +74,8 @@ Using the reviewer
 Quality
   check                 lint, fixture checks and unit tests (no model calls, no cost)
   test [unit|es|all]    run tests; 'es' and 'all' need the stack running (models are stubbed)
-  eval [baseline|hardened|both] [reps]   frozen-scenario evaluation (real model calls, cents)
+  eval [baseline|hardened|both|elastic-native] [reps]   frozen-scenario evaluation (real model calls;
+                        cents for local variants, about $0.34 per assessment for elastic-native)
 
 Demo identities: u-ada, u-rui (consultants) · u-mara (delivery lead) · u-tomas (consultant + lead)
                  u-ines (knowledge curator) · u-kai (other team)
@@ -135,6 +143,9 @@ cmd_profile() {
   if [[ "$p" == "cloud" ]]; then info "Elastic Cloud: endpoint and API keys come from .env"; "${EHR[@]}" es-check; fi
 }
 
+cmd_native_deploy() { require_cloud; "${EHR[@]}" native-deploy; "${EHR[@]}" native-check; }
+cmd_native_check() { require_cloud; "${EHR[@]}" native-check; }
+
 cmd_web() { info "UI http://127.0.0.1:8000   API docs http://127.0.0.1:8000/api/docs   (Ctrl-C to stop)"; uv run uvicorn elastic_handover.web.app:app --host 127.0.0.1 --port 8000 --log-level warning; }
 
 consultant_of() {
@@ -197,8 +208,8 @@ cmd_eval() {
     baseline) "${EHR[@]}" eval-baseline --reps "$reps" ;;
     hardened) "${EHR[@]}" eval-hardened --reps "$reps" ${extra[@]+"${extra[@]}"} ;;
     both) "${EHR[@]}" eval-baseline --reps "$reps"; "${EHR[@]}" eval-hardened --reps "$reps" ${extra[@]+"${extra[@]}"} ;;
-    elastic-native) die "the Elastic-native variant is planned for Phase 6" ;;
-    *) die "eval [baseline|hardened|both] [reps]" ;;
+    elastic-native) require_cloud; "${EHR[@]}" eval-native --reps "$reps" ;;
+    *) die "eval [baseline|hardened|both|elastic-native] [reps]" ;;
   esac
   info "reports are written under reports/<variant>/<run_set>/summary.md"
 }
@@ -244,6 +255,8 @@ main() {
     destroy) cmd_destroy ;;
     profile) cmd_profile ;;
     web) cmd_web ;;
+    native-deploy) cmd_native_deploy ;;
+    native-check) cmd_native_check ;;
     assess) cmd_assess "$@" ;;
     review) cmd_review "$@" ;;
     export) cmd_export "$@" ;;

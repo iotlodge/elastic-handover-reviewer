@@ -1,0 +1,28 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "record_id": {"type": "keyword"},
+    "kind": {"type": "keyword"},
+    "decision": {"type": "keyword"},
+    "reason": {"type": "text"},
+    "acknowledged_disputes": {"type": "boolean"},
+    "assessment_id": {"type": "keyword"},
+    "team_id": {"type": "keyword"},
+    "customer_id": {"type": "keyword"},
+    "engagement_id": {"type": "keyword"},
+    "submitted_by": {"type": "keyword"},
+    "actor": {"type": "keyword"},
+    "decided_at": {"type": "date"},
+    "assessment_lifecycle": {"type": "keyword"},
+    "assessment_checks_hash": {"type": "keyword"},
+    "rederived_checks_hash": {"type": "keyword"},
+    "review_decision": {"type": "keyword"},
+    "review_actor": {"type": "keyword"},
+    "review_checks_hash": {"type": "keyword"},
+    "disputes": {"type": "integer"},
+    "manifest_hash": {"type": "keyword"},
+    "pack_hash": {"type": "keyword"},
+    "workflow_execution_id": {"type": "keyword"},
+    "synthetic": {"type": "boolean"}
+  }
+}

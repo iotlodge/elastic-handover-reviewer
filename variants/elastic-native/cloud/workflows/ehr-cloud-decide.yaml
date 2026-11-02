@@ -1,0 +1,121 @@
+name: ehr-cloud-decide
+description: 'Cloud walkthrough step 2 (delivery lead, not the person who ran the assessment): approve, request changes or reject. Elasticsearch re-derives the assessment from current evidence and refuses an approval if anything changed, if disputes are not acknowledged, or if you ran the assessment yourself.'
+enabled: true
+tags:
+- ehr
+- synthetic-demo
+triggers:
+- type: manual
+inputs:
+- name: assessment_id
+  type: string
+  required: true
+- name: decision
+  type: string
+  required: true
+  default: approve
+- name: reason
+  type: string
+  required: true
+- name: acknowledge_disputes
+  type: boolean
+  required: false
+  default: false
+steps:
+- name: assessment
+  type: elasticsearch.request
+  with:
+    method: GET
+    path: /ehr-cloud-assessments/_doc/{{ inputs.assessment_id }}
+- name: context
+  type: data.set
+  with:
+    a: ${{ steps.assessment.output._source }}
+    engagement: ${{ steps.assessment.output._source.engagement }}
+    clock: '{{ steps.assessment.output._source.clock }}'
+    revision: ${{ steps.assessment.output._source.revision }}
+- name: criteria
+  type: elasticsearch.search
+  with:
+    index: ehr-criteria
+    query: &id001
+      bool:
+        filter:
+        - term:
+            team_id: '{{ variables.engagement.team_id }}'
+        - term:
+            customer_id: '{{ variables.engagement.customer_id }}'
+        - term:
+            engagement_id: '{{ variables.engagement.engagement_id }}'
+    sort:
+    - criterion_id: asc
+    size: 200
+- name: artifacts
+  type: elasticsearch.search
+  with:
+    index: ehr-artifacts-scope-{{ variables.engagement.customer_id | downcase }}
+    query: *id001
+    sort:
+    - version_id: asc
+    size: 500
+- name: submissions
+  type: elasticsearch.search
+  with:
+    index: ehr-cloud-submissions
+    query: *id001
+    sort:
+    - version_id: asc
+    size: 200
+- name: evidence
+  type: data.set
+  with:
+    criteria: '${{ steps.criteria.output.hits.hits | map: ''_source'' }}'
+    evidence: '${{ steps.artifacts.output.hits.hits | concat: steps.submissions.output.hits.hits | map: ''_source'' }}'
+- name: recheck
+  type: elasticsearch.request
+  with:
+    method: POST
+    path: /_ingest/pipeline/ehr-cloud-checks/_simulate
+    body:
+      docs:
+      - _source:
+          clock: '{{ variables.clock }}'
+          engagement: ${{ variables.engagement }}
+          criteria: ${{ variables.criteria }}
+          artifacts: ${{ variables.evidence }}
+          model_output: ${{ variables.a.model_output }}
+          critic_output: ${{ variables.a.critic_output }}
+          critic_policy: flag
+          revision: ${{ variables.revision }}
+          policy_id: readiness-policy
+          policy_version: '1'
+- name: record
+  type: elasticsearch.index
+  with:
+    index: ehr-cloud-records
+    id: '{{ inputs.assessment_id }}:review'
+    op_type: create
+    refresh: wait_for
+    document:
+      kind: decision
+      decision: '{{ inputs.decision }}'
+      reason: '{{ inputs.reason }}'
+      acknowledged_disputes: ${{ inputs.acknowledge_disputes }}
+      assessment_id: '{{ inputs.assessment_id }}'
+      team_id: '{{ variables.a.team_id }}'
+      customer_id: '{{ variables.a.customer_id }}'
+      engagement_id: '{{ variables.a.engagement_id }}'
+      submitted_by: '{{ variables.a.submitted_by }}'
+      assessment_lifecycle: '{{ variables.a.lifecycle }}'
+      assessment_checks_hash: '{{ variables.a.checks_hash }}'
+      rederived_checks_hash: '{{ steps.recheck.output.docs[0].doc._source.checks_hash }}'
+      disputes: ${{ variables.a.disputed_claims }}
+      manifest_hash: '{{ variables.a.manifest_hash }}'
+      pack_hash: '{{ variables.a.pack_hash }}'
+      workflow_execution_id: '{{ execution.id }}'
+- name: result
+  type: console
+  with:
+    message: 'Decision recorded: {{ inputs.decision }} on {{ inputs.assessment_id }} (record {{ inputs.assessment_id }}:review).
+
+      {% if inputs.decision == ''approve'' %}Next: run ehr-cloud-export with the same assessment_id to release the exact approved pack.{% else %}Next: the consultant runs ehr-cloud-assess again after addressing the reason.{% endif %}'

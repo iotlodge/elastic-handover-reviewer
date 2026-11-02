@@ -1,0 +1,30 @@
+// New evidence versions submitted in the cloud walkthrough (index.final_pipeline of
+// ehr-cloud-submissions). Mirrors ingest.py: scope and identity are server-assigned, versions are
+// immutable (create-only id = version_id), content hash computed here. Conflict resolutions are not
+// accepted here (they need the delivery-lead rule of ingest.py); use the app for those.
+String who = ctx._who == null ? null : ctx._who.username;
+ctx.remove('_who');
+if (who == null) { throw new IllegalArgumentException('no authenticated user'); }
+for (def f : ['artifact_id', 'version', 'engagement_id', 'team_id', 'customer_id', 'evidence_type', 'authority', 'title', 'content', 'effective_at']) {
+  if (ctx[f] == null || ctx[f].toString().trim().isEmpty()) { throw new IllegalArgumentException(f + ' is required'); }
+}
+if (!params.allowed_customers.contains(ctx.customer_id)) { throw new IllegalArgumentException('customer ' + ctx.customer_id + ' is not open to the cloud walkthrough'); }
+if (!ctx.artifact_id.startsWith(ctx.engagement_id + '-')) { throw new IllegalArgumentException('artifact_id must start with the engagement id'); }
+if (ctx.evidence_type == 'resolution') { throw new IllegalArgumentException('conflict resolutions cannot be submitted in the cloud walkthrough'); }
+if (!['authoritative', 'informal'].contains(ctx.authority)) { throw new IllegalArgumentException('authority must be authoritative or informal'); }
+int v = ((Number) ctx.version).intValue();
+if (v < 2) { throw new IllegalArgumentException('submitted evidence must be a new version (2 or higher)'); }
+ctx.version = v;
+ctx.version_id = ctx.artifact_id + '@' + v;
+if (ctx._id != ctx.version_id) { throw new IllegalArgumentException('document id must be the version id ' + ctx.version_id); }
+ZonedDateTime.parse(ctx.effective_at);
+ctx.author_id = who;
+ctx.content_format = 'markdown';
+ctx.content_hash = 'sha256:' + ctx.content.sha256();
+ctx.availability = 'available';
+ctx.status = 'current';
+ctx.supersedes = ctx.artifact_id + '@' + (v - 1);
+ctx.sections = [];
+if (ctx.facts == null) { ctx.facts = []; }
+ctx.source_system = 'cloud-walkthrough';
+ctx.synthetic = true;

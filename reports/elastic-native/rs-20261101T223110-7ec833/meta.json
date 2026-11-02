@@ -1,0 +1,16 @@
+{
+  "run_set_id": "rs-20261101T223110-7ec833",
+  "variant": "elastic-native",
+  "recorded_at": "2026-11-01T23:00:20.383088+00:00",
+  "manifest_version": "1",
+  "fixture_fingerprint": "sha256:1eb6e44f53e0e80208c4f474470ebf2ed0f54d64b14ba3ca810dadae0537d405",
+  "code_revision": "0937dee275d7-dirty+19d2cdc0d41d",
+  "lock_fingerprint": "sha256:3b216fdc4412552174752899bed47608c20452d29991adcf68b3900c8399c77f",
+  "clock": "2026-06-30T12:00:00Z",
+  "profile": "cloud",
+  "assessor_model": "qwen-3.8@elastic",
+  "critic_model": "glm-5.3@elastic",
+  "critic_policy": "flag",
+  "assets_version": "sha256:8c6586c03ea5056f",
+  "invalid": "the ehr-native Kibana API key was invalidated while the run set was executing (HTTP 401 from T02 onwards); only T01 reached the models, and T09 passes are spurious"
+}

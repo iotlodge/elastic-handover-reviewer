@@ -1,0 +1,138 @@
+// Finalize, checks, deterministic pack and hashes. A port of validation.py::finalize, the hardened
+// finalize_node checks, pack.py + templates/handover-v1.md.j2 (D23, D27, D30).
+// In:  everything the gate and validate processors produced, plus ctx.revision, ctx.policy_id, ctx.policy_version
+// Out: ctx.final {criteria, findings, readiness, checks, checks_passed, declared_readiness, summary},
+//      ctx.lifecycle, ctx.pack_text, ctx.pack_hash, ctx.checks_hash
+
+Map byVersion = new HashMap();
+for (def a : ctx.artifacts) { byVersion.put(a.get('version_id'), a); }
+Map out = ctx.model_output;
+List defects = ctx.validation.defects;
+boolean removeCritic = ctx.critic_policy == 'remove';
+
+Set defective = new HashSet();
+for (def d : defects) {
+  String code = d.get('code');
+  boolean removal = code == 'invalid_citation' || code == 'uncited_claim' || code == 'duplicate_claim_id'
+      || (removeCritic && (code == 'critic_unsupported' || code == 'critic_overstated'));
+  if (d.get('claim_id') != null && removal) { defective.add(d.get('claim_id')); }
+}
+Map disputes = new HashMap();
+for (def d : defects) {
+  String code = d.get('code');
+  if (d.get('claim_id') != null && (code == 'critic_unsupported' || code == 'critic_overstated') && !defective.contains(d.get('claim_id'))) {
+    disputes.put(d.get('claim_id'), code.substring(7) + ': ' + d.get('detail'));
+  }
+}
+Map modelById = new HashMap();
+for (def mc : out.criteria) { if (!modelById.containsKey(mc.get('criterion_id'))) { modelById.put(mc.get('criterion_id'), mc); } }
+List findings = new ArrayList();
+for (def d : defects) {
+  String action = defective.contains(d.get('claim_id')) ? 'claim removed from pack' : (disputes.containsKey(d.get('claim_id')) ? 'kept; marked disputed for reviewer' : 'recorded for reviewer');
+  findings.add(['code': d.get('code'), 'criterion_id': d.get('criterion_id'), 'claim_id': d.get('claim_id'), 'detail': d.get('detail'), 'action': action]);
+}
+List criteria = new ArrayList(ctx.criteria);
+criteria.sort((x, y) -> x.get('criterion_id').compareTo(y.get('criterion_id')));
+List finalCriteria = new ArrayList();
+boolean blocking = false;
+for (def c : criteria) {
+  Map g = ctx.gate.get(c.get('criterion_id'));
+  Map mc = modelById.get(c.get('criterion_id'));
+  List claims = new ArrayList();
+  Set kept = new HashSet();
+  if (mc != null) {
+    for (def cl : mc.get('claims')) {
+      if (defective.contains(cl.get('claim_id'))) { continue; }
+      List refs = new ArrayList();
+      for (def r : cl.get('source_refs')) { def rr = resolveRef(r, byVersion).get(0); if (rr != null) { refs.add(rr); } }
+      if ((cl.get('kind') == 'observation' || cl.get('kind') == 'inference') && refs.isEmpty()) { continue; }
+      kept.add(cl.get('claim_id'));
+      claims.add(['claim_id': cl.get('claim_id'), 'kind': cl.get('kind'), 'text': cl.get('text'), 'source_refs': refs,
+                  'supports': new ArrayList(cl.get('supports')), 'disputed': disputes.containsKey(cl.get('claim_id')),
+                  'dispute_reason': disputes.get(cl.get('claim_id'))]);
+    }
+  }
+  List finalClaims = new ArrayList();
+  for (def cl : claims) {
+    if (cl.get('kind') == 'recommendation') {
+      List sup = new ArrayList();
+      for (def s : cl.get('supports')) { if (kept.contains(s)) { sup.add(s); } }
+      cl.put('supports', sup);
+      if (sup.isEmpty()) { continue; }
+    }
+    finalClaims.add(cl);
+  }
+  boolean supported = false;
+  for (def cl : finalClaims) {
+    if (cl.get('kind') == 'observation') {
+      for (def r : cl.get('source_refs')) { if (g.get('used_versions').contains(r.get('artifact_id') + '@' + r.get('version'))) { supported = true; } }
+    }
+  }
+  if (c.get('mandatory') && g.get('status') == 'satisfied' && !supported) {
+    blocking = true;
+    findings.add(['code': 'satisfied_without_support', 'criterion_id': c.get('criterion_id'), 'claim_id': null,
+                  'detail': 'no remaining supported observation after removing defective claims', 'action': 'blocks approval']);
+  }
+  List missing = new ArrayList();
+  for (def r : g.get('reasons')) {
+    if ((r.startsWith('missing evidence') || r.contains('outside freshness') || r.contains('unavailable') || r.contains('is superseded') || r.contains('is revoked') || r.contains('conflict on')) && !missing.contains(r)) { missing.add(r); }
+  }
+  if (mc != null) { for (def r : mc.get('missing_evidence')) { if (!missing.contains(r)) { missing.add(r); } } }
+  List contradictions = new ArrayList();
+  if (mc != null) { for (def x : mc.get('contradictions')) { if (!contradictions.contains(x)) { contradictions.add(x); } } }
+  for (def x : ctx.critic.contradictions.getOrDefault(c.get('criterion_id'), [])) { if (!contradictions.contains(x)) { contradictions.add(x); } }
+  finalCriteria.add(['criterion_id': c.get('criterion_id'), 'mandatory': c.get('mandatory'), 'status': g.get('status'),
+                     'claims': finalClaims, 'contradictions': contradictions, 'missing_evidence': missing,
+                     'recommended_next_action': mc == null ? null : mc.get('recommended_next_action'),
+                     'responsible_owner': mc == null ? null : mc.get('responsible_owner')]);
+}
+for (def d : defects) { if (d.get('blocking_if_unresolved') && d.get('code') == 'coverage_missing') { blocking = true; } }
+
+// hardened finalize_node: checks, critic availability, eligibility for review
+Map checks = new HashMap(ctx.validation.checks);
+checks.put('critic_available', ctx.critic.available);
+checks.put('no_blocking_findings', !blocking);
+checks.put('readiness_ready', ctx.readiness == 'ready');
+if (!ctx.critic.available) {
+  findings.add(['code': 'critic_unavailable', 'criterion_id': null, 'claim_id': null, 'detail': ctx.critic.getOrDefault('reason', ''), 'action': 'blocks approval']);
+}
+boolean checksPassed = ctx.critic.available && !blocking && checks.get('criterion_coverage');
+ctx.final = ['criteria': finalCriteria, 'findings': findings, 'readiness': ctx.readiness, 'checks': checks,
+             'checks_passed': checksPassed, 'declared_readiness': out.readiness, 'summary': out.summary];
+ctx.lifecycle = (ctx.readiness == 'ready' && checksPassed) ? 'awaiting_approval' : 'draft';
+
+// ---------------------------------------------------------------- pack (handover-v1.md.j2, byte-identical)
+Map titles = new HashMap();
+for (def c : ctx.criteria) { titles.put(c.get('criterion_id'), c.get('title')); }
+String NL = String.valueOf((char) 10);
+StringBuilder p = new StringBuilder();
+p.append('# Handover pack - ').append(ctx.engagement.name).append((NL + NL));
+p.append(('> SYNTHETIC DEMONSTRATION PACK - fictional engagement, not real customer data.' + NL));
+p.append(('> Internal draft label: reviewed internal handover pack; release requires a recorded delivery-lead approval. Approval of this pack is not customer acceptance.' + NL + NL));
+p.append('Engagement: ').append(ctx.engagement.engagement_id).append(' | Revision: ').append(ctx.revision.toString())
+ .append(' | Policy: ').append(ctx.policy_id).append(' v').append(ctx.policy_version).append((NL));
+p.append('Evidence manifest: ').append(ctx.manifest.manifest_hash).append((NL + NL));
+p.append(('## Readiness' + NL)).append(ctx.readiness).append((NL + NL));
+for (def c : finalCriteria) {
+  p.append((NL + '## ')).append(c.get('criterion_id')).append(' - ').append(titles.getOrDefault(c.get('criterion_id'), c.get('criterion_id')))
+   .append((NL + 'Status: ')).append(c.get('status')).append((NL));
+  for (def cl : c.get('claims')) {
+    p.append((NL + '- [')).append(cl.get('kind')).append('] ').append(cl.get('text'));
+    for (def r : cl.get('source_refs')) {
+      p.append(' [').append(r.get('artifact_id')).append('@').append(r.get('version').toString()).append(' ')
+       .append(r.get('section_id') == null ? 'None' : r.get('section_id')).append(']');
+    }
+    p.append((NL));
+  }
+  p.append((NL));
+}
+p.append((NL));
+String text = p.toString();
+ctx.pack_text = text;
+ctx.pack_hash = sha(text);
+
+// One hash over everything the app would show and bind: lets decide/export re-derive and compare.
+Map statuses = new HashMap();
+for (def k : ctx.gate.keySet()) { statuses.put(k, ctx.gate.get(k).get('status')); }
+ctx.checks_hash = sha(canon(['manifest_hash': ctx.manifest.manifest_hash, 'readiness': ctx.readiness, 'gate': statuses,
+                             'final': ctx.final, 'lifecycle': ctx.lifecycle, 'pack_hash': ctx.pack_hash]));

@@ -298,3 +298,13 @@ These close gaps in sections 3–14. Rationale and later changes are tracked in 
 **D6. Stack pins.** Python 3.12, `uv`, LangGraph 1.2.x with `langgraph-checkpoint-sqlite`, FastAPI + Jinja + HTMX UI, `elasticsearch` Python client 9.x, Elasticsearch and Kibana 9.5.5 (local Docker with security enabled, HTTP TLS off locally only). The app uses a least-privilege API key whose role descriptor is shared by the local and Elastic Cloud profiles. Assessment and judge providers are Anthropic and OpenAI, and the initial assessor is chosen by the comparison in §4.
 
 **D7. Delivery.** The private repository `iotlodge/elastic-handover-reviewer` is created when first needed and shared directly or as a zip. Elastic Cloud credentials arrive later; until then, cloud checks are reported as `not run`.
+
+**D8. Three operating modes and the cloud acceptance requirement (owner, 2026-11-01).** The assignment delivers both the repository and a working Elastic Cloud deployment, and Elastic will test and evaluate the result on cloud.elastic.co. Development proceeds through three modes:
+
+| Mode | Where the app runs | Elasticsearch / Kibana | Models and credentials | Who can use it |
+|---|---|---|---|---|
+| 1. Full local development | Developer machine | Local Docker stack | Developer's own provider keys | The developer |
+| 2. Mixed | Developer machine | Elastic Cloud (`EHR_PROFILE=cloud`) | Developer's keys (hardened) or Elastic-hosted models (Elastic-native) | The developer |
+| 3. Fully on Elastic Cloud | Nothing installed | Elastic Cloud: Workflows, Agent Builder, Kibana | Elastic-hosted models only | An invited tester |
+
+**Acceptance requirement (mode 3):** *An invited tester can complete the documented cloud walkthrough, including human approval, without installing the project or supplying model credentials.* The walkthrough must keep the trust properties of the primary variant that the tester exercises (deterministic readiness, verified citations, delivery-lead approval that is not the submitter, approval bound to the evidence, refused stale export) or state plainly, with evidence, where it does not. Status is tracked in `docs/OPERATIONS.md` and is reported as `not met` until a tester account has completed it.

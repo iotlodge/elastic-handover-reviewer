@@ -1,0 +1,234 @@
+// Evidence gate + readiness + manifest hash. A port of policy/predicates.py, policy/gate.py (D1, D2,
+// D12) and manifest.py; parity with Python is tested on every fixture (tests/test_cloud_checks.py).
+// In:  ctx.clock, ctx.engagement, ctx.criteria[], ctx.artifacts[]
+// Out: ctx.gate{criterion_id: {criterion_id, mandatory, status, used_versions, reasons}},
+//      ctx.readiness, ctx.manifest {engagement_id, entries, manifest_hash}
+
+def factValue(Map f) {
+  if (f.get('keyword') != null) { return f.get('keyword'); }
+  if (f.get('number') != null) { return ((Number) f.get('number')).doubleValue(); }
+  if (f.get('boolean') != null) { return f.get('boolean'); }
+  return f.get('date');
+}
+
+Map factMap(Map a) {
+  Map m = new HashMap();
+  for (def f : a.getOrDefault('facts', [])) { m.put(f.get('key'), f); }
+  return m;
+}
+
+// predicates.evaluate_predicate: true / false / null (fact absent)
+def evalPred(Map p, Map facts) {
+  Map f = facts.get(p.get('fact'));
+  if (f == null) { return null; }
+  String op = p.get('op');
+  if (op == 'exists') { return true; }
+  if (op == 'is_true' || op == 'is_false') {
+    if (f.get('boolean') == null) { throw new IllegalArgumentException(op + ' requires boolean fact; ' + f.get('key') + ' is not'); }
+    return f.get('boolean') == (op == 'is_true');
+  }
+  if (op == 'in') {
+    if (f.get('keyword') == null) { throw new IllegalArgumentException('in requires keyword fact'); }
+    return ((List) p.get('value')).contains(f.get('keyword'));
+  }
+  def expected = p.get('value');
+  boolean ordered = false;
+  def actual;
+  if (f.get('date') != null) {
+    if (!(expected instanceof String)) { throw new IllegalArgumentException('fact ' + f.get('key') + ' is a date'); }
+    actual = dt(f.get('date')).toInstant(); expected = dt(expected).toInstant(); ordered = true;
+  } else if (f.get('number') != null) {
+    if (expected instanceof Boolean || !(expected instanceof Number)) { throw new IllegalArgumentException('fact ' + f.get('key') + ' is a number'); }
+    actual = ((Number) f.get('number')).doubleValue(); expected = ((Number) expected).doubleValue(); ordered = true;
+  } else if (f.get('boolean') != null) {
+    if (!(expected instanceof Boolean)) { throw new IllegalArgumentException('fact ' + f.get('key') + ' is a boolean'); }
+    actual = f.get('boolean');
+  } else {
+    if (!(expected instanceof String)) { throw new IllegalArgumentException('fact ' + f.get('key') + ' is a keyword'); }
+    actual = f.get('keyword');
+  }
+  if (op == 'eq') { return actual == expected; }
+  if (op == 'ne') { return actual != expected; }
+  if (!ordered) { throw new IllegalArgumentException(op + ' requires number or date fact'); }
+  int c = actual.compareTo(expected);
+  if (op == 'gt') { return c > 0; }
+  if (op == 'gte') { return c >= 0; }
+  if (op == 'lt') { return c < 0; }
+  if (op == 'lte') { return c <= 0; }
+  throw new IllegalArgumentException('unsupported op ' + op);
+}
+
+boolean fresh(Map a, Map req, ZonedDateTime now) {
+  ZonedDateTime eff = dt(a.get('effective_at'));
+  if (eff.toInstant().isAfter(now.toInstant())) { return false; }
+  if (req.get('freshness_days') == null) { return true; }
+  return !eff.toInstant().isBefore(now.minusDays(((Number) req.get('freshness_days')).longValue()).toInstant());
+}
+
+String kw(Map facts, String key) {
+  Map f = facts.get(key);
+  return f == null ? null : f.get('keyword');
+}
+
+def resolutionChoice(List resolutions, Map req, Set eligibleIds, Set resolvers, Set knownIds) {
+  Set choices = new HashSet();
+  for (def r : resolutions) {
+    Map f = factMap(r);
+    String resolvedBy = kw(f, 'resolved_by');
+    if (kw(f, 'resolves_type') != null && kw(f, 'resolves_type') == req.get('evidence_type')
+        && kw(f, 'resolves_key') != null && kw(f, 'resolves_key') == req.get('conflict_key')
+        && resolvedBy != null && resolvers.contains(resolvedBy) && r.get('author_id') == resolvedBy
+        && f.get('supporting_version') != null && knownIds.contains(kw(f, 'supporting_version'))
+        && kw(f, 'selected_version') != null && eligibleIds.contains(kw(f, 'selected_version'))) {
+      choices.add(kw(f, 'selected_version'));
+    }
+  }
+  return choices.size() == 1 ? choices.iterator().next() : null;
+}
+
+List sortedIds(List arts) {
+  List ids = new ArrayList();
+  for (def a : arts) { ids.add(a.get('version_id')); }
+  ids.sort((x, y) -> x.compareTo(y));
+  return ids;
+}
+
+Map evalRequirement(Map req, List artifacts, ZonedDateTime now, Set resolvers) {
+  List ofType = new ArrayList();
+  List ignored = new ArrayList();
+  for (def a : artifacts) {
+    if (a.get('evidence_type') == req.get('evidence_type')) {
+      if (req.get('authority') != null && a.get('authority') != req.get('authority')) { ignored.add(a); } else { ofType.add(a); }
+    }
+  }
+  Map res = new HashMap();
+  res.put('status', 'unknown');
+  res.put('used_versions', new ArrayList());
+  List reasons = new ArrayList();
+  res.put('reasons', reasons);
+  if (!ignored.isEmpty()) {
+    reasons.add(ignored.size() + ' ' + req.get('evidence_type') + ' artifact(s) ignored: not ' + req.get('authority'));
+  }
+  List eligible = new ArrayList();
+  for (def a : ofType) {
+    if (a.get('status') != 'current') { reasons.add(a.get('version_id') + ' is ' + a.get('status')); }
+    else if (a.get('availability') == 'unavailable') { reasons.add(a.get('version_id') + ' source unavailable'); }
+    else if (!fresh(a, req, now)) { reasons.add(a.get('version_id') + ' outside freshness window (' + pyRepr(req.get('freshness_days')) + 'd)'); }
+    else { eligible.add(a); }
+  }
+  int minCount = ((Number) req.get('min_count')).intValue();
+  if (eligible.size() < minCount) {
+    String auth = req.get('authority') != null ? req.get('authority') + ' ' : '';
+    reasons.add('missing evidence: need ' + minCount + ' current ' + auth + req.get('evidence_type') + ', found ' + eligible.size());
+    return res;
+  }
+  String ck = req.get('conflict_key');
+  if (ck != null) {
+    Set values = new HashSet();
+    for (def a : eligible) {
+      Map f = factMap(a).get(ck);
+      if (f != null) { values.add(pyStr(factValue(f), f.get('date') != null)); }
+    }
+    if (values.size() > 1) {
+      List resolutions = new ArrayList();
+      Set known = new HashSet();
+      for (def a : artifacts) {
+        known.add(a.get('version_id'));
+        if (a.get('evidence_type') == 'resolution' && a.get('authority') == 'authoritative' && a.get('status') == 'current' && a.get('availability') == 'available') { resolutions.add(a); }
+      }
+      Set eligibleIds = new HashSet(sortedIds(eligible));
+      def chosen = resolutionChoice(resolutions, req, eligibleIds, resolvers, known);
+      List vals = new ArrayList(values);
+      vals.sort((x, y) -> x.compareTo(y));
+      if (chosen == null) {
+        res.put('status', 'conflicting');
+        res.put('used_versions', sortedIds(eligible));
+        reasons.add('conflict on ' + pyRepr(ck) + ': ' + pyRepr(vals) + ' without authorized resolution');
+        return res;
+      }
+      List kept = new ArrayList();
+      for (def a : eligible) { if (a.get('version_id') == chosen) { kept.add(a); } }
+      eligible = kept;
+      reasons.add('conflict on ' + pyRepr(ck) + ' resolved to ' + chosen);
+    }
+  }
+  List preds = req.getOrDefault('predicates', []);
+  List outcomes = new ArrayList();
+  for (def a : eligible) {
+    Map facts = factMap(a);
+    List o = new ArrayList();
+    for (def p : preds) { o.add(evalPred(p, facts)); }
+    outcomes.add(o);
+  }
+  res.put('used_versions', sortedIds(eligible));
+  boolean anyFailed = false; boolean anyMissing = false; boolean anyClean = false;
+  for (int i = 0; i < eligible.size(); i++) {
+    List o = outcomes.get(i);
+    boolean failed = false; boolean missing = false;
+    for (int j = 0; j < preds.size(); j++) {
+      def v = o.get(j); Map p = preds.get(j);
+      if (v != null && v == false) { failed = true; reasons.add(eligible.get(i).get('version_id') + ' fails predicate ' + p.get('fact') + ' ' + p.get('op') + ' ' + pyRepr(p.get('value'))); }
+      else if (v == null) { missing = true; reasons.add(eligible.get(i).get('version_id') + ' lacks fact ' + pyRepr(p.get('fact'))); }
+    }
+    if (failed) { anyFailed = true; }
+    if (missing) { anyMissing = true; }
+    if (!failed && !missing) { anyClean = true; }
+  }
+  if (req.get('quantifier') == 'all') {
+    res.put('status', anyFailed ? 'unsatisfied' : (anyMissing ? 'unknown' : 'satisfied'));
+  } else {
+    res.put('status', anyClean ? 'satisfied' : (anyMissing ? 'unknown' : 'unsatisfied'));
+  }
+  return res;
+}
+
+// ------------------------------------------------------------------ main
+ZonedDateTime now = dt(ctx.clock);
+String eid = ctx.engagement.engagement_id;
+// Seeded evidence comes first; a submitted version that repeats an existing version id is ignored.
+List artifacts = new ArrayList();
+Set seenVersions = new HashSet();
+for (def a : ctx.artifacts) { if (seenVersions.add(a.get('version_id'))) { artifacts.add(a); } }
+artifacts.sort((x, y) -> x.get('version_id').compareTo(y.get('version_id')));
+// Mode 3 evidence is append-only (create-only versions): a stored-current version with a newer version of
+// the same artifact is superseded. For the seeded fixtures this equals the stored status (tested).
+Map latest = new HashMap();
+for (def a : artifacts) {
+  int v = ((Number) a.get('version')).intValue();
+  if (!latest.containsKey(a.get('artifact_id')) || latest.get(a.get('artifact_id')) < v) { latest.put(a.get('artifact_id'), v); }
+}
+for (def a : artifacts) {
+  if (a.get('engagement_id') != eid) { throw new IllegalArgumentException('out-of-scope artifact passed to gate: ' + a.get('version_id')); }
+  if (a.get('status') == 'current' && ((Number) a.get('version')).intValue() < latest.get(a.get('artifact_id'))) { a.put('status', 'superseded'); }
+}
+ctx.artifacts = artifacts;
+Set resolvers = new HashSet([ctx.engagement.delivery_lead_id]);
+List order = ['unsatisfied', 'conflicting', 'unknown', 'satisfied'];
+Map gate = new HashMap();
+List mandatoryStatuses = new ArrayList();
+for (def c : ctx.criteria) {
+  if (c.get('engagement_id') != eid) { throw new IllegalArgumentException('out-of-scope criterion'); }
+  List used = new ArrayList(); List reasons = new ArrayList(); Set statuses = new HashSet();
+  for (def r : c.get('requirements')) {
+    Map rr = evalRequirement(r, artifacts, now, resolvers);
+    statuses.add(rr.get('status'));
+    for (def v : rr.get('used_versions')) { if (!used.contains(v)) { used.add(v); } }
+    reasons.addAll(rr.get('reasons'));
+  }
+  used.sort((x, y) -> x.compareTo(y));
+  String status = null;
+  for (def s : order) { if (statuses.contains(s)) { status = s; break; } }
+  gate.put(c.get('criterion_id'), ['criterion_id': c.get('criterion_id'), 'mandatory': c.get('mandatory'), 'status': status, 'used_versions': used, 'reasons': reasons]);
+  if (c.get('mandatory')) { mandatoryStatuses.add(status); }
+}
+ctx.gate = gate;
+if (mandatoryStatuses.isEmpty()) { ctx.readiness = 'insufficient_evidence'; }
+else if (mandatoryStatuses.contains('unsatisfied')) { ctx.readiness = 'not_ready'; }
+else if (mandatoryStatuses.contains('unknown') || mandatoryStatuses.contains('conflicting')) { ctx.readiness = 'insufficient_evidence'; }
+else { ctx.readiness = 'ready'; }
+
+List entries = new ArrayList();
+for (def a : artifacts) {
+  entries.add(['version_id': a.get('version_id'), 'evidence_type': a.get('evidence_type'), 'authority': a.get('authority'), 'status': a.get('status'), 'availability': a.get('availability'), 'effective_at': pyIso(a.get('effective_at')), 'content_hash': a.get('content_hash')]);
+}
+ctx.manifest = ['engagement_id': eid, 'entries': entries, 'manifest_hash': sha(canon(['engagement_id': eid, 'entries': entries]))];

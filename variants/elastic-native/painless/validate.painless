@@ -1,0 +1,123 @@
+// Critic interpretation + deterministic validation. A port of critic.py::interpret and
+// validation.py::validate / repair_worthy (D22-D24, D30).
+// In:  ctx.model_output, ctx.critic_output (null when the critic step failed), ctx.critic_unavailable_reason,
+//      ctx.critic_policy, ctx.gate, ctx.criteria, ctx.artifacts, ctx.manifest
+// Out: ctx.critic {available, reason, verdicts, contradictions, rejected}, ctx.validation {defects, checks},
+//      ctx.repair_needed
+
+Map byVersion = new HashMap();
+for (def a : ctx.artifacts) { byVersion.put(a.get('version_id'), a); }
+Map out = ctx.model_output;
+
+// ---------------------------------------------------------------- critic.interpret
+Set knownClaims = new HashSet();
+Set knownCriteria = new HashSet();
+for (def mc : out.criteria) {
+  knownCriteria.add(mc.get('criterion_id'));
+  for (def cl : mc.get('claims')) { knownClaims.add(cl.get('claim_id')); }
+}
+Set manifestVersions = new HashSet();
+for (def e : ctx.manifest.entries) { manifestVersions.add(e.get('version_id')); }
+Map critic = new HashMap();
+List verdicts = new ArrayList();
+Map accepted = new HashMap();
+List rejected = new ArrayList();
+if (ctx.critic_output == null) {
+  critic.put('available', false);
+  critic.put('reason', ctx.critic_unavailable_reason == null ? 'unavailable' : ctx.critic_unavailable_reason);
+} else {
+  critic.put('available', true);
+  for (def v : ctx.critic_output.claim_verdicts) {
+    if (knownClaims.contains(v.get('claim_id'))) { verdicts.add(['claim_id': v.get('claim_id'), 'verdict': v.get('verdict'), 'reason': v.get('reason')]); }
+    else { rejected.add(['kind': 'verdict_for_unknown_claim', 'claim_id': v.get('claim_id')]); }
+  }
+  for (def m : ctx.critic_output.missed_contradictions) {
+    List vids = m.get('version_ids');
+    if (knownCriteria.contains(m.get('criterion_id')) && vids.size() >= 2 && manifestVersions.containsAll(vids)) {
+      if (!accepted.containsKey(m.get('criterion_id'))) { accepted.put(m.get('criterion_id'), new ArrayList()); }
+      accepted.get(m.get('criterion_id')).add('[critic] ' + String.join(' vs ', vids) + ': ' + m.get('description'));
+    } else {
+      rejected.add(['kind': 'unverifiable_contradiction', 'criterion_id': m.get('criterion_id'), 'version_ids': vids]);
+    }
+  }
+}
+critic.put('verdicts', verdicts);
+critic.put('contradictions', accepted);
+critic.put('rejected', rejected);
+ctx.critic = critic;
+
+// ---------------------------------------------------------------- validation.validate
+List defects = new ArrayList();
+TreeSet expected = new TreeSet();
+for (def c : ctx.criteria) { expected.add(c.get('criterion_id')); }
+TreeMap seen = new TreeMap();
+for (def mc : out.criteria) { seen.put(mc.get('criterion_id'), seen.getOrDefault(mc.get('criterion_id'), 0) + 1); }
+for (def cid : expected) { if (!seen.containsKey(cid)) { defects.add(defect('coverage_missing', cid, null, 'criterion not assessed', true)); } }
+for (def cid : seen.keySet()) {
+  if (!expected.contains(cid)) { defects.add(defect('unknown_criterion', cid, null, 'criterion id not in requirement set', false)); }
+  else if (seen.get(cid) > 1) { defects.add(defect('duplicate_criterion', cid, null, 'assessed ' + seen.get(cid) + ' times', false)); }
+}
+Map claimIds = new LinkedHashMap();
+for (def mc : out.criteria) { for (def cl : mc.get('claims')) { claimIds.put(cl.get('claim_id'), claimIds.getOrDefault(cl.get('claim_id'), 0) + 1); } }
+for (def k : claimIds.keySet()) { if (claimIds.get(k) > 1) { defects.add(defect('duplicate_claim_id', null, k, 'claim id used ' + claimIds.get(k) + ' times', false)); } }
+
+Map bad = new HashMap();
+for (def v : verdicts) { if (v.get('verdict') == 'unsupported' || v.get('verdict') == 'overstated') { bad.put(v.get('claim_id'), v); } }
+for (def mc : out.criteria) {
+  Map g = ctx.gate.get(mc.get('criterion_id'));
+  if (g == null) { continue; }
+  if (mc.get('status') != g.get('status')) {
+    List rs = g.get('reasons');
+    int n = rs.size() < 6 ? rs.size() : 6;
+    String joined = String.join('; ', rs.subList(0, n));
+    defects.add(defect('status_disagreement', mc.get('criterion_id'), null, 'model said ' + mc.get('status') + '; evidence gate says ' + g.get('status') + ': ' + joined, false));
+  }
+  boolean validObsOnUsed = false;
+  for (def cl : mc.get('claims')) {
+    String kind = cl.get('kind');
+    if ((kind == 'observation' || kind == 'inference') && cl.get('source_refs').isEmpty()) {
+      defects.add(defect('uncited_claim', mc.get('criterion_id'), cl.get('claim_id'), kind + ' has no source', false));
+    }
+    for (def r : cl.get('source_refs')) {
+      List rr = resolveRef(r, byVersion);
+      if (rr.get(0) == null) {
+        defects.add(defect('invalid_citation', mc.get('criterion_id'), cl.get('claim_id'), r.get('version_id') + ': ' + rr.get(1) + ' (excerpt must be copied verbatim from that document)', false));
+      } else if (kind == 'observation' && g.get('used_versions').contains(r.get('version_id'))) {
+        validObsOnUsed = true;
+      }
+    }
+    if (kind == 'recommendation') {
+      List missing = new ArrayList();
+      for (def sup : cl.get('supports')) { if (!claimIds.containsKey(sup)) { missing.add(sup); } }
+      if (!missing.isEmpty() || cl.get('supports').isEmpty()) {
+        defects.add(defect('bad_supports', mc.get('criterion_id'), cl.get('claim_id'), 'recommendation must cite existing claim ids; missing ' + pyRepr(missing), false));
+      }
+    }
+    if (bad.containsKey(cl.get('claim_id'))) {
+      Map v = bad.get(cl.get('claim_id'));
+      defects.add(defect('critic_' + v.get('verdict'), mc.get('criterion_id'), cl.get('claim_id'), v.get('reason'), false));
+    }
+  }
+  if (g.get('mandatory') && g.get('status') == 'satisfied' && !validObsOnUsed) {
+    defects.add(defect('satisfied_without_support', mc.get('criterion_id'), null, 'needs an observation citing evidence the gate relied on: ' + String.join(', ', g.get('used_versions')), true));
+  }
+}
+Set codes = new HashSet();
+boolean criticCode = false;
+for (def d : defects) { codes.add(d.get('code')); if (d.get('code').startsWith('critic_')) { criticCode = true; } }
+Map checks = new HashMap();
+checks.put('schema_valid', true);
+checks.put('criterion_coverage', !(codes.contains('coverage_missing') || codes.contains('unknown_criterion') || codes.contains('duplicate_criterion')));
+checks.put('citations_resolve', !codes.contains('invalid_citation') && !codes.contains('uncited_claim'));
+checks.put('recommendations_linked', !codes.contains('bad_supports'));
+checks.put('status_agrees_with_gate', !codes.contains('status_disagreement'));
+checks.put('critic_no_unsupported_claims', !criticCode);
+checks.put('satisfied_criteria_supported', !codes.contains('satisfied_without_support'));
+ctx.validation = ['defects': defects, 'checks': checks];
+
+// validation.repair_worthy
+boolean repair = false;
+for (def d : defects) {
+  if (ctx.critic_policy == 'remove' || (d.get('code') != 'critic_unsupported' && d.get('code') != 'critic_overstated')) { repair = true; }
+}
+ctx.repair_needed = repair;

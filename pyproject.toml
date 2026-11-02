@@ -18,6 +18,11 @@ agents = [
     "anthropic>=2.3,<3",
     "openai>=3.42,<4",
 ]
+# Elastic-native variant (Phase 6): Kibana Agent Builder + Workflows APIs; also needs `agents`
+native = [
+    "httpx>=0.28,<1",
+    "pyyaml>=6,<7",
+]
 web = [
     "fastapi>=0.162,<1",
     "uvicorn>=0.54,<1",
@@ -49,6 +54,7 @@ default-groups = ["dev"]
 testpaths = ["tests"]
 markers = [
     "es: requires a running Elasticsearch (local docker or cloud profile)",
+    "native: requires Elastic Cloud with Kibana (EHR_KIBANA_API_KEY); no model calls unless stated",
 ]
 addopts = "-ra"
 
@@ -64,3 +70,4 @@ ignore = ["S101"]
 "tests/*" = ["E501", "S105", "S106"]
 "scripts/author_fixtures.py" = ["E501"]
 "src/elastic_handover/report.py" = ["E501"]  # report prose and table rows
+"src/elastic_handover/native/cloud.py" = ["E501"]  # workflow step definitions and their Liquid templates

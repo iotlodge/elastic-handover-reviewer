@@ -1,7 +1,7 @@
 {
-  "_comment": "Maintainer role used only by setup-indices, seed and reset-demo. Limited to ehr-* resources.",
+  "_comment": "Maintainer role used only by setup-indices, seed, reset-demo and (Elastic Cloud mode 3) the ingest pipelines that compute readiness and checks. Limited to ehr-* resources plus ingest pipeline management.",
   "ehr_setup": {
-    "cluster": ["monitor", "manage_index_templates"],
+    "cluster": ["monitor", "manage_index_templates", "manage_ingest_pipelines", "read_pipeline"],
     "indices": [
       {"names": ["ehr-*"], "privileges": ["all"]}
     ]

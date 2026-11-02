@@ -1,0 +1,15 @@
+{
+  "id": "ehr.release_pack",
+  "type": "workflow",
+  "description": "Release (export) the exact approved pack of an assessment. Refused if there is no valid approval or the evidence changed.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "workflow_id": "ehr-cloud-export"
+  },
+  "confirmation": {
+    "askUser": "always"
+  }
+}

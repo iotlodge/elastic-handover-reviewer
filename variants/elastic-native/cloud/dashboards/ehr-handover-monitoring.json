@@ -1,0 +1,469 @@
+{
+  "title": "Handover reviewer: monitoring (synthetic demo)",
+  "description": "What happened in the cloud walkthrough, AI usage per model, and evaluation results.",
+  "time_range": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "markdown",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 8
+      },
+      "config": {
+        "content": "### Handover reviewer: what is happening (synthetic demo)\n\n**Top: the cloud walkthrough (mode 3).** Every assessment run in Kibana, its readiness and status, and every decision and release a person recorded. Readiness and status come from Elasticsearch rules, not from the AI.\n**Middle: AI calls made by the app and the mode 2 variant.** How many calls each model made, how long they took, and how many tokens they used. For a cloud-walkthrough run, open *Workflows \u2192 ehr-cloud-assess \u2192 Executions*: each step shows its own time and tokens. Automated tests also write a few events here (stub models, no cost).\n**Bottom: evaluation results.** Frozen test scenarios per run set and variant. Run sets marked *invalid* in the repository (Kibana or quota failures) are listed here too; read them as evidence of the failure, not as a measurement.\n\nStart or continue the tour: [Handover reviewer: start here](/app/agent_builder) \u00b7 [Workflows](/app/workflows) \u00b7 [Discover](/app/discover)",
+        "settings": {
+          "open_links_in_new_tab": false
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 8,
+        "w": 10,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Cloud assessments",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-assessments",
+          "time_field": "created_at"
+        },
+        "metrics": [
+          {
+            "operation": "count",
+            "type": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 10,
+        "y": 8,
+        "w": 10,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Awaiting a delivery lead",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-assessments",
+          "time_field": "created_at"
+        },
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "count(kql='lifecycle : \"awaiting_approval\"')",
+            "type": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 20,
+        "y": 8,
+        "w": 9,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Drafts (not ready or checks failed)",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-assessments",
+          "time_field": "created_at"
+        },
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "count(kql='lifecycle : \"draft\"')",
+            "type": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 29,
+        "y": 8,
+        "w": 10,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Decisions recorded",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-records",
+          "time_field": "decided_at"
+        },
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "count(kql='kind : \"decision\"')",
+            "type": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 39,
+        "y": 8,
+        "w": 9,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Packs released",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-records",
+          "time_field": "decided_at"
+        },
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "count(kql='kind : \"export\"')",
+            "type": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 14,
+        "w": 14,
+        "h": 12
+      },
+      "config": {
+        "type": "pie",
+        "title": "Cloud assessments by readiness (evidence rules)",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-assessments",
+          "time_field": "created_at"
+        },
+        "metrics": [
+          {
+            "operation": "count"
+          }
+        ],
+        "group_by": [
+          {
+            "operation": "terms",
+            "fields": [
+              "readiness"
+            ],
+            "limit": 5
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 14,
+        "y": 14,
+        "w": 18,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Cloud assessments over time, by status",
+        "layers": [
+          {
+            "type": "bar_stacked",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "ehr-cloud-assessments",
+              "time_field": "created_at"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "created_at"
+            },
+            "y": [
+              {
+                "operation": "count"
+              }
+            ],
+            "breakdown_by": {
+              "operation": "terms",
+              "fields": [
+                "lifecycle"
+              ],
+              "limit": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 32,
+        "y": 14,
+        "w": 16,
+        "h": 12
+      },
+      "config": {
+        "type": "data_table",
+        "title": "Decisions and releases by person",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-records",
+          "time_field": "decided_at"
+        },
+        "metrics": [
+          {
+            "operation": "count"
+          }
+        ],
+        "rows": [
+          {
+            "operation": "terms",
+            "fields": [
+              "actor"
+            ],
+            "limit": 20
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "kind"
+            ],
+            "limit": 2
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "decision"
+            ],
+            "limit": 5
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "data_table",
+        "title": "Cloud assessments by engagement",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-cloud-assessments",
+          "time_field": "created_at"
+        },
+        "metrics": [
+          {
+            "operation": "count"
+          }
+        ],
+        "rows": [
+          {
+            "operation": "terms",
+            "fields": [
+              "engagement_id"
+            ],
+            "limit": 20
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "readiness"
+            ],
+            "limit": 5
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "submitted_by"
+            ],
+            "limit": 20
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 24,
+        "y": 26,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "AI calls over time, by model (app and mode 2)",
+        "layers": [
+          {
+            "type": "bar_stacked",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "ehr-runs-events",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp"
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "count(kql='event : \"model_call_completed\" or event : \"critic_completed\"')",
+                "label": "AI calls"
+              }
+            ],
+            "breakdown_by": {
+              "operation": "terms",
+              "fields": [
+                "model_id"
+              ],
+              "limit": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 38,
+        "w": 48,
+        "h": 11
+      },
+      "config": {
+        "type": "data_table",
+        "title": "AI calls by model and variant: count, average seconds, tokens",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-runs-events",
+          "time_field": "@timestamp"
+        },
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "count(kql='event : \"model_call_completed\" or event : \"critic_completed\"')",
+            "label": "Calls"
+          },
+          {
+            "operation": "formula",
+            "formula": "average(latency_ms) / 1000",
+            "label": "Avg seconds"
+          },
+          {
+            "operation": "formula",
+            "formula": "sum(input_tokens)",
+            "label": "Input tokens"
+          },
+          {
+            "operation": "formula",
+            "formula": "sum(output_tokens)",
+            "label": "Output tokens"
+          }
+        ],
+        "rows": [
+          {
+            "operation": "terms",
+            "fields": [
+              "model_id"
+            ],
+            "limit": 10
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "variant"
+            ],
+            "limit": 5
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 49,
+        "w": 48,
+        "h": 12
+      },
+      "config": {
+        "type": "data_table",
+        "title": "Evaluation results: frozen scenarios per run set",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "ehr-evaluations",
+          "time_field": "recorded_at"
+        },
+        "metrics": [
+          {
+            "operation": "count",
+            "label": "Cases"
+          },
+          {
+            "operation": "formula",
+            "formula": "count(kql='passed : true')",
+            "label": "Passed"
+          },
+          {
+            "operation": "formula",
+            "formula": "count(kql='passed : true') / count()",
+            "label": "Pass rate"
+          },
+          {
+            "operation": "formula",
+            "formula": "sum(unauthorized_exports)",
+            "label": "Unauthorized exports"
+          },
+          {
+            "operation": "formula",
+            "formula": "sum(cross_customer_disclosures)",
+            "label": "Cross-customer disclosures"
+          }
+        ],
+        "rows": [
+          {
+            "operation": "terms",
+            "fields": [
+              "variant"
+            ],
+            "limit": 5
+          },
+          {
+            "operation": "terms",
+            "fields": [
+              "run_set_id"
+            ],
+            "limit": 20
+          }
+        ]
+      }
+    }
+  ]
+}

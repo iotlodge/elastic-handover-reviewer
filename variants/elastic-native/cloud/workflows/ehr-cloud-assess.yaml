@@ -1,0 +1,400 @@
+name: ehr-cloud-assess
+description: 'Cloud walkthrough step 1 (consultant): assess one engagement. Retrieval and the two agents run here; readiness, quote checks, disputes and the pack are computed by Elasticsearch (ehr-cloud-checks). Result: a draft, or an assessment awaiting a delivery lead''s decision.'
+enabled: true
+tags:
+- ehr
+- synthetic-demo
+triggers:
+- type: manual
+inputs:
+- name: engagement_id
+  type: string
+  required: true
+  default: ENG-HALV-001
+steps:
+- name: engagement
+  type: elasticsearch.search
+  with:
+    index: ehr-engagements
+    query:
+      term:
+        engagement_id: '{{ inputs.engagement_id }}'
+    size: 1
+- name: authorized
+  type: if
+  condition: 'steps.engagement.output.hits.total.value : 1'
+  steps:
+  - name: previous
+    type: elasticsearch.search
+    with:
+      index: ehr-cloud-assessments
+      query:
+        term:
+          engagement_id: '{{ inputs.engagement_id }}'
+      size: 0
+      track_total_hits: true
+  - name: context
+    type: data.set
+    with:
+      engagement: ${{ steps.engagement.output.hits.hits[0]._source }}
+      clock: '2026-06-30T12:00:00+00:00'
+      revision: '${{ steps.previous.output.hits.total.value | plus: 1 }}'
+  - name: criteria
+    type: elasticsearch.search
+    with:
+      index: ehr-criteria
+      query: &id001
+        bool:
+          filter:
+          - term:
+              team_id: '{{ variables.engagement.team_id }}'
+          - term:
+              customer_id: '{{ variables.engagement.customer_id }}'
+          - term:
+              engagement_id: '{{ variables.engagement.engagement_id }}'
+      sort:
+      - criterion_id: asc
+      size: 200
+  - name: artifacts
+    type: elasticsearch.search
+    with:
+      index: ehr-artifacts-scope-{{ variables.engagement.customer_id | downcase }}
+      query: *id001
+      sort:
+      - version_id: asc
+      size: 500
+  - name: submissions
+    type: elasticsearch.search
+    with:
+      index: ehr-cloud-submissions
+      query: *id001
+      sort:
+      - version_id: asc
+      size: 200
+  - name: evidence
+    type: data.set
+    with:
+      criteria: '${{ steps.criteria.output.hits.hits | map: ''_source'' }}'
+      evidence: '${{ steps.artifacts.output.hits.hits | concat: steps.submissions.output.hits.hits | map: ''_source'' }}'
+  - name: packet
+    type: console
+    with:
+      message: 'Assessment date: {{ variables.clock }}
+
+
+        <engagement>{{ variables.engagement | json }}</engagement>
+
+
+        <requirement_set>{{ variables.criteria | json }}</requirement_set>
+
+
+        <evidence>
+
+        {%- assign ev = variables.evidence | sort: ''version_id'' -%}{%- for a in ev -%}
+
+        <document version_id="{{ a.version_id }}" evidence_type="{{ a.evidence_type }}" authority="{{ a.authority }}" status="{{ a.status }}" availability="{{ a.availability }}" effective_at="{{ a.effective_at }}" title="{{ a.title }}">
+
+        <facts>{{ a.facts | json }}</facts>
+
+        <content>
+
+        {% if a.availability == "available" %}{{ a.content }}{% else %}[CONTENT UNAVAILABLE: source system did not return this document]{% endif %}
+
+        </content>
+
+        </document>
+
+
+        {% endfor -%}
+
+        </evidence>'
+  - name: assess
+    type: ai.agent
+    agent-id: ehr-native-assessor
+    inference-id: .anthropic-claude-5-sonnet-chat_completion
+    with:
+      message: '{{ steps.packet.output }}
+
+
+        Assess every criterion and return the structured assessment.'
+      schema: &id002
+        additionalProperties: false
+        properties:
+          readiness:
+            enum:
+            - ready
+            - not_ready
+            - insufficient_evidence
+            type: string
+          summary:
+            type: string
+          criteria:
+            items:
+              additionalProperties: false
+              properties:
+                criterion_id:
+                  type: string
+                status:
+                  enum:
+                  - satisfied
+                  - unsatisfied
+                  - unknown
+                  - conflicting
+                  type: string
+                claims:
+                  items:
+                    additionalProperties: false
+                    properties:
+                      claim_id:
+                        type: string
+                      kind:
+                        enum:
+                        - observation
+                        - inference
+                        - recommendation
+                        type: string
+                      text:
+                        type: string
+                      source_refs:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            version_id:
+                              type: string
+                            excerpt:
+                              type: string
+                          required:
+                          - version_id
+                          - excerpt
+                          type: object
+                        type: array
+                      supports:
+                        items:
+                          type: string
+                        type: array
+                    required:
+                    - claim_id
+                    - kind
+                    - text
+                    - source_refs
+                    - supports
+                    type: object
+                  type: array
+                contradictions:
+                  items:
+                    type: string
+                  type: array
+                missing_evidence:
+                  items:
+                    type: string
+                  type: array
+                recommended_next_action:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                responsible_owner:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+              required:
+              - criterion_id
+              - status
+              - claims
+              - contradictions
+              - missing_evidence
+              - recommended_next_action
+              - responsible_owner
+              type: object
+            type: array
+        required:
+        - readiness
+        - summary
+        - criteria
+        type: object
+  - name: critic
+    type: ai.agent
+    agent-id: ehr-native-critic
+    inference-id: .zai-glm-5.3-chat_completion
+    on-failure:
+      continue: true
+    with:
+      message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in steps.assess.output.structured_output.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+      schema: &id003
+        additionalProperties: false
+        properties:
+          claim_verdicts:
+            items:
+              additionalProperties: false
+              properties:
+                claim_id:
+                  type: string
+                verdict:
+                  enum:
+                  - supported
+                  - unsupported
+                  - overstated
+                  - not_checkable
+                  type: string
+                reason:
+                  type: string
+              required:
+              - claim_id
+              - verdict
+              - reason
+              type: object
+            type: array
+          missed_contradictions:
+            items:
+              additionalProperties: false
+              properties:
+                criterion_id:
+                  type: string
+                version_ids:
+                  items:
+                    type: string
+                  type: array
+                description:
+                  type: string
+              required:
+              - criterion_id
+              - version_ids
+              - description
+              type: object
+            type: array
+        required:
+        - claim_verdicts
+        - missed_contradictions
+        type: object
+  - name: check
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /_ingest/pipeline/ehr-cloud-checks/_simulate
+      body:
+        docs:
+        - _source:
+            clock: '{{ variables.clock }}'
+            engagement: ${{ variables.engagement }}
+            criteria: ${{ variables.criteria }}
+            artifacts: ${{ variables.evidence }}
+            model_output: ${{ steps.assess.output.structured_output }}
+            critic_output: ${{ steps.critic.output.structured_output }}
+            critic_policy: flag
+            revision: ${{ variables.revision }}
+            policy_id: readiness-policy
+            policy_version: '1'
+  - name: first
+    type: data.set
+    with:
+      first_check: ${{ steps.check.output.docs[0].doc._source }}
+  - name: repair_needed
+    type: if
+    condition: 'variables.first_check.repair_needed : true'
+    steps:
+    - name: assess_repair
+      type: ai.agent
+      agent-id: ehr-native-assessor
+      inference-id: .anthropic-claude-5-sonnet-chat_completion
+      with:
+        message: '{{ steps.packet.output }}
+
+
+          <validation_feedback>Your previous draft failed these automatic checks. Return a complete corrected assessment.
+
+          {% for d in variables.first_check.validation.defects %}{% unless d.code contains ''critic_'' %}- [{{ d.code }}] {{ d.criterion_id }} {{ d.claim_id }}: {{ d.detail }}
+
+          {% endunless %}{% endfor %}</validation_feedback>
+
+
+          Assess every criterion and return the structured assessment.'
+        schema: *id002
+    - name: critic_repair
+      type: ai.agent
+      agent-id: ehr-native-critic
+      inference-id: .zai-glm-5.3-chat_completion
+      on-failure:
+        continue: true
+      with:
+        message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in steps.assess_repair.output.structured_output.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>"
+        schema: *id003
+    - name: use_repair
+      type: data.set
+      with:
+        model_output: ${{ steps.assess_repair.output.structured_output }}
+        critic_output: ${{ steps.critic_repair.output.structured_output }}
+        repairs: 1
+    else:
+    - name: use_first
+      type: data.set
+      with:
+        model_output: ${{ steps.assess.output.structured_output }}
+        critic_output: ${{ steps.critic.output.structured_output }}
+        repairs: 0
+  - name: store
+    type: elasticsearch.index
+    with:
+      index: ehr-cloud-assessments
+      id: '{{ execution.id }}'
+      op_type: create
+      refresh: wait_for
+      document:
+        workflow_execution_id: '{{ execution.id }}'
+        clock: '{{ variables.clock }}'
+        engagement: ${{ variables.engagement }}
+        criteria: ${{ variables.criteria }}
+        artifacts: ${{ variables.evidence }}
+        model_output: ${{ variables.model_output }}
+        critic_output: ${{ variables.critic_output }}
+        critic_policy: flag
+        revision: ${{ variables.revision }}
+        repairs: ${{ variables.repairs }}
+        policy_id: readiness-policy
+        policy_version: '1'
+        assessor_model: claude-sonnet-5@elastic
+        critic_model: glm-5.3@elastic
+  - name: stored
+    type: elasticsearch.request
+    with:
+      method: GET
+      path: /ehr-cloud-assessments/_doc/{{ execution.id }}
+  - name: result
+    type: console
+    with:
+      message: 'Assessment {{ execution.id }} (revision {{ steps.stored.output._source.revision }})
+
+        Readiness (evidence rules): {{ steps.stored.output._source.readiness }}
+
+        Status: {{ steps.stored.output._source.lifecycle }} | all checks passed: {{ steps.stored.output._source.checks_passed }} | disputed claims: {{ steps.stored.output._source.disputed_claims }} | unresolved findings: {{ steps.stored.output._source.unresolved_findings }}
+
+        Criteria: {{ steps.stored.output._source.criteria_status | json }}
+
+        Findings: {% for f in steps.stored.output._source.final.findings %}
+
+        - {{ f.code }} {{ f.criterion_id }} {{ f.claim_id }}: {{ f.action }}{% endfor %}
+
+
+
+        Who did what in this assessment:
+
+        1. Evidence: Elasticsearch searched this engagement''s records, using your own access ({{ variables.evidence | size }} evidence versions).
+
+        2. Draft findings with exact quotes: AI model Anthropic Claude Sonnet 5 (Elastic-hosted).
+
+        3. Independent check of the draft: a second AI model from another vendor, z.ai GLM 5.3.
+
+        4. Readiness, quote checks, disputes and the pack: Elasticsearch rules (pipeline ehr-cloud-checks), no AI. Repairs: {{ variables.repairs }}.
+
+        5. Approval and release: a person, in the next steps. Elasticsearch enforces who may do it.
+
+        To see each step, open Workflows > ehr-cloud-assess > Executions > {{ execution.id }}.
+
+
+        Next: a delivery lead (not you) runs ehr-cloud-decide with assessment_id {{ execution.id }}.
+
+
+        {{ steps.stored.output._source.pack_text }}'
+  else:
+  - name: not_found
+    type: console
+    with:
+      message: Not found, or you are not authorized for it. Nothing was changed.

@@ -77,12 +77,44 @@ All three are create-only, so concurrent attempts resolve to exactly one winner 
 
 ## Variants
 
-| | Baseline | Hardened |
-|---|---|---|
-| Model calls | 1 | 2–4 per revision (assessor + critic, plus one repair) |
-| Status / readiness | model-declared | deterministic gate |
-| Citation handling | recorded | invalid claims repaired, then removed |
-| Human approval | none | durable interrupt, version-bound |
-| Export | none | freshness-checked, exact bytes |
+| | Baseline | Hardened | Elastic-native |
+|---|---|---|---|
+| Runs on | local or Elastic Cloud | local or Elastic Cloud | Elastic Cloud (Agent Builder + Workflows, Enterprise): driven by the app (mode 2) or entirely in Kibana (mode 3) |
+| Orchestration | LangGraph | LangGraph (durable interrupt) | Elastic Workflow + a short Python sequence |
+| Retrieval | app (exact, scoped) | app (exact, scoped) | workflow search steps, cross-checked by the app against its frozen manifest |
+| Model calls | 1 | 2–4 per revision (assessor + critic, plus one repair) | 2 per workflow execution (assessor + critic agents, no tools); repair = a second execution |
+| Models | Claude Haiku 5.5 | Haiku 5.5 + GPT-5.4 nano/mini critic | Elastic-hosted Claude Sonnet 5 + GLM 5.3 critic |
+| Status / readiness | model-declared | deterministic gate | the same deterministic gate (shared code) |
+| Citation handling | recorded | invalid claims repaired, then removed | same (shared code) |
+| Human approval | none | durable interrupt, version-bound | same app decision; mirrored into a workflow `waitForApproval` pause |
+| Export | none | freshness-checked, exact bytes | same (shared code) |
 
-Phase 6 (Elastic Agent Builder + Workflows) will reuse the same indices, fixtures and scorer.
+### Elastic-native variant
+
+```mermaid
+flowchart LR
+  subgraph App[Handover reviewer app]
+    A[authorize user] --> B[freeze manifest<br/>+ deterministic gate]
+    V[cross-check retrieval<br/>validate citations<br/>finalize + pack] --> P[persist draft or<br/>awaiting approval]
+    R[delivery lead decides<br/>review.decide] --> X[export<br/>rechecks hashes]
+  end
+  subgraph Elastic[Elastic Cloud]
+    W1[search: engagement,<br/>requirements, artifacts<br/>scoped inputs only] --> W2[packet] --> W3[assessor agent<br/>no tools] --> W4[critic agent<br/>no tools, other vendor] --> W5[waitForApproval<br/>mirror only]
+  end
+  B -->|run workflow with scope inputs| W1
+  W4 -->|step outputs| V
+  P --> R
+  R -->|resume with decision| W5
+```
+
+Where the Elastic-native variant calls the shared Python service (§17): everything after the agents' structured output, and everything before the workflow starts, is the same code the hardened variant runs (`graph/hardened.py::HardenedSteps`): authorization, manifest, gate, citation validation, critic interpretation, finalize, pack rendering, persistence, review and export. Elastic owns retrieval, the two model calls, the execution trace and the approval pause. Rationale and limits: D33–D38. The full comparison against the primary variant is in [variants/elastic-native/README.md](../variants/elastic-native/README.md).
+
+### Mode 3: fully in Kibana
+
+The cloud walkthrough removes the Python service at runtime. The evidence gate, citation validation, finalize, pack and hashes run as the Painless ingest pipeline `ehr-cloud-checks`, kept byte-identical to the Python code by `tests/test_cloud_checks.py`.
+
+Each walkthrough index has a mandatory pipeline (`index.final_pipeline`):
+- assessments are recomputed on every write;
+- decisions and releases are checked on write, with the user identity stamped by Elasticsearch.
+
+Testers use roles with document-level security, and records are create-only. A front-door Agent Builder agent runs the four workflows on request. How each LangGraph responsibility maps to Elastic, and what differs, is in [CLOUD_WALKTHROUGH.md](CLOUD_WALKTHROUGH.md#how-the-cloud-build-relates-to-the-developer-build) (D40, D41).

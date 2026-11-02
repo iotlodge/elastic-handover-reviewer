@@ -1,0 +1,15 @@
+{
+  "id": "ehr.record_decision",
+  "type": "workflow",
+  "description": "Record a delivery lead's decision on an assessment: approve, request_changes or reject, with a reason. Refused by Elasticsearch unless the rules hold.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "workflow_id": "ehr-cloud-decide"
+  },
+  "confirmation": {
+    "askUser": "always"
+  }
+}

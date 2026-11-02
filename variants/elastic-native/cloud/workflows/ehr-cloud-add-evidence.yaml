@@ -1,0 +1,94 @@
+name: ehr-cloud-add-evidence
+description: 'Cloud walkthrough (consultant): submit a new version of an evidence document. Afterwards, an earlier approval no longer matches the evidence, so export is refused until the engagement is reassessed.'
+enabled: true
+tags:
+- ehr
+- synthetic-demo
+triggers:
+- type: manual
+inputs:
+- name: engagement_id
+  type: string
+  required: true
+  default: ENG-HALV-001
+- name: artifact_id
+  type: string
+  required: true
+  default: ENG-HALV-001-ISS
+- name: version
+  type: number
+  required: true
+  default: 2
+- name: evidence_type
+  type: string
+  required: true
+  default: known_issues
+- name: authority
+  type: string
+  required: true
+  default: authoritative
+- name: title
+  type: string
+  required: true
+  default: Known issues register (v2)
+- name: content
+  type: string
+  required: true
+  default: '# Known issues register (v2)
+
+
+    ## Blockers
+
+    - KI-7 (blocker): snapshot restore fails for tracking-events indices larger than 50 GB.
+
+    '
+- name: effective_at
+  type: string
+  required: true
+  default: '2026-06-29T09:00:00Z'
+- name: facts_json
+  type: string
+  required: false
+  default: '[{"key": "open_blockers", "number": 1}, {"key": "open_issues", "number": 2}]'
+steps:
+- name: engagement
+  type: elasticsearch.search
+  with:
+    index: ehr-engagements
+    query:
+      term:
+        engagement_id: '{{ inputs.engagement_id }}'
+    size: 1
+- name: authorized
+  type: if
+  condition: 'steps.engagement.output.hits.total.value : 1'
+  steps:
+  - name: store
+    type: elasticsearch.index
+    with:
+      index: ehr-cloud-submissions
+      id: '{{ inputs.artifact_id }}@{{ inputs.version }}'
+      op_type: create
+      refresh: wait_for
+      document:
+        artifact_id: '{{ inputs.artifact_id }}'
+        version: ${{ inputs.version }}
+        team_id: '{{ steps.engagement.output.hits.hits[0]._source.team_id }}'
+        customer_id: '{{ steps.engagement.output.hits.hits[0]._source.customer_id }}'
+        engagement_id: '{{ steps.engagement.output.hits.hits[0]._source.engagement_id }}'
+        evidence_type: '{{ inputs.evidence_type }}'
+        authority: '{{ inputs.authority }}'
+        title: '{{ inputs.title }}'
+        content: '{{ inputs.content }}'
+        effective_at: '{{ inputs.effective_at }}'
+        facts_json: '{{ inputs.facts_json }}'
+        workflow_execution_id: '{{ execution.id }}'
+  - name: result
+    type: console
+    with:
+      message: Evidence {{ inputs.artifact_id }}@{{ inputs.version }} recorded. Earlier approvals for this engagement no longer match the evidence.
+  else:
+  - name: not_found
+    type: console
+    with:
+      message: Not found, or you are not authorized for it. Nothing was changed.

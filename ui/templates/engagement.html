@@ -9,6 +9,7 @@
   <form hx-post="/engagements/{{ engagement.engagement_id }}/assessments" hx-target="#progress" hx-swap="innerHTML">
     <label><input type="radio" name="variant" value="hardened" checked> <strong>Hardened</strong>: evidence gate, critic, validation, one repair, human approval</label><br>
     <label><input type="radio" name="variant" value="baseline"> Baseline: one model call, comparison only</label>
+    {% if native %}<br><label><input type="radio" name="variant" value="elastic-native"> <strong>Elastic-native</strong>: Elastic Workflow and Agent Builder agents on Elastic-hosted models (<code>{{ native[0] }}</code>, critic <code>{{ native[1] }}</code>); same checks and approval. The critic choice below applies to Hardened only.</label>{% endif %}
     <p><label>Independent critic for this run:
       <select name="critic">{% for c in critics %}<option value="{{ c }}" {% if c == default_critic %}selected{% endif %}>{{ c }}{% if c == "gpt-5.4-nano" %} (default, cheapest){% elif c == "gpt-5.4-mini" %} (more accurate, about 4x the critic cost){% endif %}</option>{% endfor %}</select>
     </label></p>

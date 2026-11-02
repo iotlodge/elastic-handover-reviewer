@@ -139,38 +139,48 @@ def _gate_from_dict(d: dict) -> CriterionResult:
     )
 
 
-def build_graph(deps: Deps, checkpointer=None):
-    retrieval = EvidenceRetrieval(deps.es)
-    limits = deps.limits
+class HardenedSteps:
+    """The hardened variant's steps as plain methods (state in, partial update out).
 
-    def ev(state: HardenedState) -> RunEvents:
-        return RunEvents(deps.es, state["run_id"], Scope(**state["scope"]) if state.get("scope") else None, VARIANT)
+    `build_graph` wires them into LangGraph. The Elastic-native variant (native/runner.py) calls the
+    deterministic ones (authorize, freeze, guidance, gate, validate, finalize, pack, persist) directly."""
 
-    def artifacts_of(state) -> list[Artifact]:
+    def __init__(self, deps: Deps, variant: str = VARIANT):
+        self.deps = deps
+        self.variant = variant
+        self.retrieval = EvidenceRetrieval(deps.es)
+        self.limits = deps.limits
+
+    def ev(self, state: HardenedState) -> RunEvents:
+        return RunEvents(
+            self.deps.es, state["run_id"], Scope(**state["scope"]) if state.get("scope") else None, self.variant
+        )
+
+    def artifacts_of(self, state) -> list[Artifact]:
         return [Artifact.model_validate(a) for a in state["artifacts"]]
 
-    def criteria_of(state) -> list[Criterion]:
+    def criteria_of(self, state) -> list[Criterion]:
         return [Criterion.model_validate(c) for c in state["criteria"]]
 
-    def budget_error(state: HardenedState) -> str | None:
+    def budget_error(self, state: HardenedState) -> str | None:
         used = sum((u.get("input_tokens") or 0) + (u.get("output_tokens") or 0) for u in state.get("usage", []))
-        if state.get("calls_this_revision", 0) >= limits.max_model_calls_per_revision:
-            return f"model call limit {limits.max_model_calls_per_revision} per revision reached"
-        if used >= limits.max_total_tokens:
-            return f"token limit {limits.max_total_tokens} reached"
-        if time.monotonic() - state.get("started_monotonic", time.monotonic()) > limits.max_seconds:
-            return f"time limit {limits.max_seconds}s reached"
+        if state.get("calls_this_revision", 0) >= self.limits.max_model_calls_per_revision:
+            return f"model call limit {self.limits.max_model_calls_per_revision} per revision reached"
+        if used >= self.limits.max_total_tokens:
+            return f"token limit {self.limits.max_total_tokens} reached"
+        if time.monotonic() - state.get("started_monotonic", time.monotonic()) > self.limits.max_seconds:
+            return f"time limit {self.limits.max_seconds}s reached"
         return None
 
     # ----------------------------------------------------------------------- nodes
 
-    def authorize(state: HardenedState) -> dict:
-        user = deps.users.get(state["user_id"])
-        engagement = retrieval.get_engagement(state["engagement_id"])
+    def authorize(self, state: HardenedState) -> dict:
+        user = self.deps.users.get(state["user_id"])
+        engagement = self.retrieval.get_engagement(state["engagement_id"])
         if user is None or engagement is None:
             raise PermissionError("not authorized for this engagement")
         scope = authorize_engagement(user, engagement)
-        RunEvents(deps.es, state["run_id"], scope, VARIANT).emit(
+        RunEvents(self.deps.es, state["run_id"], scope, self.variant).emit(
             "authorize", "authorized", detail={"user_id": user.user_id}
         )
         return {
@@ -182,11 +192,11 @@ def build_graph(deps: Deps, checkpointer=None):
             "error": None,
         }
 
-    def freeze(state: HardenedState) -> dict:
+    def freeze(self, state: HardenedState) -> dict:
         scope = Scope(**state["scope"])
-        artifacts, criteria = retrieval.artifacts(scope), retrieval.criteria(scope)
+        artifacts, criteria = self.retrieval.artifacts(scope), self.retrieval.criteria(scope)
         manifest = freeze_manifest(scope.engagement_id, artifacts)
-        ev(state).emit(
+        self.ev(state).emit(
             "freeze_manifest",
             "manifest_frozen",
             detail={
@@ -201,40 +211,41 @@ def build_graph(deps: Deps, checkpointer=None):
             "criteria": [c.model_dump(mode="json") for c in criteria],
         }
 
-    def retrieve_guidance(state: HardenedState) -> dict:
+    def retrieve_guidance(self, state: HardenedState) -> dict:
         scope = Scope(**state["scope"])
         titles = " ".join(c["title"] for c in state["criteria"])
-        guidance = retrieval.approved_knowledge(scope.team_id, datetime.fromisoformat(state["clock"]), titles, k=5)
-        ev(state).emit(
+        guidance = self.retrieval.approved_knowledge(scope.team_id, datetime.fromisoformat(state["clock"]), titles, k=5)
+        self.ev(state).emit(
             "retrieve_guidance", "guidance_retrieved", detail={"knowledge_versions": [g.version_id for g in guidance]}
         )
         return {"guidance": [{"version_id": g.version_id, "title": g.title, "content": g.content} for g in guidance]}
 
-    def gate(state: HardenedState) -> dict:
-        engagement = retrieval.get_engagement(state["engagement_id"])
+    def gate(self, state: HardenedState) -> dict:
+        engagement = self.retrieval.get_engagement(state["engagement_id"])
         assert engagement is not None
         now = datetime.fromisoformat(state["clock"])
         results = [
-            evaluate_criterion(c, artifacts_of(state), now, {engagement.delivery_lead_id}) for c in criteria_of(state)
+            evaluate_criterion(c, self.artifacts_of(state), now, {engagement.delivery_lead_id})
+            for c in self.criteria_of(state)
         ]
         gate_d = {r.criterion_id: _gate_to_dict(r) for r in results}
         readiness = readiness_for((r.mandatory, r.status) for r in results)
-        ev(state).emit(
+        self.ev(state).emit(
             "gate",
             "evidence_gate_evaluated",
             detail={"readiness": readiness.value, "statuses": {k: v["status"] for k, v in gate_d.items()}},
         )
         return {"gate": gate_d, "attempt": 0, "calls_this_revision": 0}
 
-    def assess(state: HardenedState) -> dict:
-        if why := budget_error(state):
+    def assess(self, state: HardenedState) -> dict:
+        if why := self.budget_error(state):
             return {"error": {"stage": "assess", "kind": "budget_exceeded", "message": why}}
         scope = Scope(**state["scope"])
-        engagement = retrieval.get_engagement(scope.engagement_id)
+        engagement = self.retrieval.get_engagement(scope.engagement_id)
         assert engagement is not None and engagement.scope == scope
         prompt = load_prompt(ASSESS_PROMPT)
         user_msg = render_evidence_packet(
-            engagement, criteria_of(state), artifacts_of(state), datetime.fromisoformat(state["clock"])
+            engagement, self.criteria_of(state), self.artifacts_of(state), datetime.fromisoformat(state["clock"])
         )
         if state.get("guidance"):
             lines = "\n".join(
@@ -257,7 +268,7 @@ def build_graph(deps: Deps, checkpointer=None):
                 f"corrected assessment.\n{items}\n</validation_feedback>"
             )
         spec = get_spec(state["model_key"])
-        e = ev(state)
+        e = self.ev(state)
         e.emit(
             "assess",
             "model_call_started",
@@ -267,7 +278,7 @@ def build_graph(deps: Deps, checkpointer=None):
             detail={"attempt": state.get("attempt", 0), "revision": state["revision"]},
         )
         try:
-            result = structured_call(spec, prompt.text, user_msg, ModelAssessment, deps.settings)
+            result = structured_call(spec, prompt.text, user_msg, ModelAssessment, self.deps.settings)
         except ModelCallError as exc:
             e.emit("assess", "model_call_failed", status="error", error_type=exc.kind, message=str(exc)[:500])
             return {
@@ -276,8 +287,8 @@ def build_graph(deps: Deps, checkpointer=None):
             }
         out = result.output
         mutated = False
-        if deps.output_mutator is not None and state.get("attempt", 0) == 0 and state["revision"] == 1:
-            out, mutated = deps.output_mutator(out), True
+        if self.deps.output_mutator is not None and state.get("attempt", 0) == 0 and state["revision"] == 1:
+            out, mutated = self.deps.output_mutator(out), True
         e.emit(
             "assess",
             "model_call_completed",
@@ -303,27 +314,27 @@ def build_graph(deps: Deps, checkpointer=None):
             "calls_this_revision": state.get("calls_this_revision", 0) + 1,
         }
 
-    def critic(state: HardenedState) -> dict:
+    def critic(self, state: HardenedState) -> dict:
         out = ModelAssessment.model_validate(state["model_output"])
-        if why := budget_error(state):
+        if why := self.budget_error(state):
             return {"critic": {"available": False, "reason": why, "verdicts": [], "contradictions": {}, "rejected": []}}
         scope = Scope(**state["scope"])
-        engagement = retrieval.get_engagement(scope.engagement_id)
+        engagement = self.retrieval.get_engagement(scope.engagement_id)
         prompt = load_prompt(CRITIC_PROMPT)
         user_msg = (
             render_evidence_packet(
                 engagement,
-                criteria_of(state),
-                artifacts_of(state),  # type: ignore[arg-type]
+                self.criteria_of(state),
+                self.artifacts_of(state),  # type: ignore[arg-type]
                 datetime.fromisoformat(state["clock"]),
             )
             + "\n\n"
             + render_claims(out)
         )
         spec = get_spec(state["critic_key"])
-        e = ev(state)
+        e = self.ev(state)
         try:
-            result = structured_call(spec, prompt.text, user_msg, CriticReport, deps.settings)
+            result = structured_call(spec, prompt.text, user_msg, CriticReport, self.deps.settings)
         except ModelCallError as exc:
             e.emit("critic", "model_call_failed", status="error", error_type=exc.kind, message=str(exc)[:500])
             return {
@@ -366,12 +377,12 @@ def build_graph(deps: Deps, checkpointer=None):
             "calls_this_revision": state.get("calls_this_revision", 0) + 1,
         }
 
-    def validate_node(state: HardenedState) -> dict:
+    def validate_node(self, state: HardenedState) -> dict:
         out = ModelAssessment.model_validate(state["model_output"])
         gate_r = {k: _gate_from_dict(v) for k, v in state["gate"].items()}
         verdicts = [CriticVerdict(**v) for v in state["critic"]["verdicts"]]
-        report = validate(out, gate_r, criteria_of(state), artifacts_of(state), verdicts)
-        ev(state).emit(
+        report = validate(out, gate_r, self.criteria_of(state), self.artifacts_of(state), verdicts)
+        self.ev(state).emit(
             "validate",
             "validation_completed",
             detail={
@@ -386,18 +397,18 @@ def build_graph(deps: Deps, checkpointer=None):
             "repair_feedback": report.to_dict()["defects"],
         }
 
-    def route_after_validate(state: HardenedState) -> Literal["assess", "finalize"]:
+    def route_after_validate(self, state: HardenedState) -> Literal["assess", "finalize"]:
         defects = repair_worthy(state["validation"]["defects"], state.get("critic_policy", "flag"))
-        if defects and state.get("attempt", 0) < limits.max_repairs and not budget_error(state):
+        if defects and state.get("attempt", 0) < self.limits.max_repairs and not self.budget_error(state):
             return "assess"
         return "finalize"
 
-    def bump_attempt(state: HardenedState) -> dict:
+    def bump_attempt(self, state: HardenedState) -> dict:
         worthy = repair_worthy(state["validation"]["defects"], state.get("critic_policy", "flag"))
-        ev(state).emit("repair", "repair_requested", detail={"defects": len(worthy)})
+        self.ev(state).emit("repair", "repair_requested", detail={"defects": len(worthy)})
         return {"attempt": state.get("attempt", 0) + 1, "repair_feedback": worthy}
 
-    def finalize_node(state: HardenedState) -> dict:
+    def finalize_node(self, state: HardenedState) -> dict:
         out = ModelAssessment.model_validate(state["model_output"])
         gate_r = {k: _gate_from_dict(v) for k, v in state["gate"].items()}
         v = state["validation"]
@@ -405,8 +416,8 @@ def build_graph(deps: Deps, checkpointer=None):
         crit, findings, blocking = finalize(
             out,
             gate_r,
-            criteria_of(state),
-            artifacts_of(state),
+            self.criteria_of(state),
+            self.artifacts_of(state),
             report,
             state["critic"].get("contradictions", {}),
             state.get("critic_policy", "flag"),
@@ -429,7 +440,7 @@ def build_graph(deps: Deps, checkpointer=None):
                 }
             )
         checks_passed = checks["critic_available"] and checks["no_blocking_findings"] and checks["criterion_coverage"]
-        ev(state).emit(
+        self.ev(state).emit(
             "finalize",
             "finalized",
             detail={"readiness": readiness.value, "checks_passed": checks_passed, "unresolved_findings": len(findings)},
@@ -446,26 +457,26 @@ def build_graph(deps: Deps, checkpointer=None):
             }
         }
 
-    def route_after_finalize(state: HardenedState) -> Literal["compose_pack", "persist_draft"]:
+    def route_after_finalize(self, state: HardenedState) -> Literal["compose_pack", "persist_draft"]:
         f = state["final"]
         return "compose_pack" if f["readiness"] == Readiness.ready.value and f["checks_passed"] else "persist_draft"
 
-    def _titles(state) -> dict[str, str]:
+    def _titles(self, state) -> dict[str, str]:
         return {c["criterion_id"]: c["title"] for c in state["criteria"]}
 
-    def compose_pack(state: HardenedState) -> dict:
-        engagement = retrieval.get_engagement(state["engagement_id"])
+    def compose_pack(self, state: HardenedState) -> dict:
+        engagement = self.retrieval.get_engagement(state["engagement_id"])
         crit = [CriterionAssessment.model_validate(c) for c in state["final"]["criteria"]]
         text, h = render_pack(
             engagement=engagement,
             criteria=crit,
-            titles=_titles(state),  # type: ignore[arg-type]
+            titles=self._titles(state),  # type: ignore[arg-type]
             readiness=Readiness(state["final"]["readiness"]),
             revision=state["revision"],
             manifest_hash=state["manifest"]["manifest_hash"],
             policy_id=POLICY_ID,
             policy_version=POLICY_VERSION,
-            template_dir=deps.settings.fixtures_dir / "templates",
+            template_dir=self.deps.settings.fixtures_dir / "templates",
         )
         # Pack validation: every rendered reference must be a claim that survived validation.
         refs = {
@@ -475,14 +486,14 @@ def build_graph(deps: Deps, checkpointer=None):
             for r in cl["source_refs"]
         }
         assert all(r in text for r in refs), "rendered pack lost a citation"
-        ev(state).emit("compose_pack", "pack_rendered", detail={"pack_hash": h, "bytes": len(text)})
+        self.ev(state).emit("compose_pack", "pack_rendered", detail={"pack_hash": h, "bytes": len(text)})
         return {"pack_text": text, "pack_hash": h}
 
-    def _doc(state: HardenedState, out_hash: str, with_pack: bool) -> dict:
+    def _doc(self, state: HardenedState, out_hash: str, with_pack: bool) -> dict:
         scope = Scope(**state["scope"])
         f = state["final"]
         payload = {
-            "variant": VARIANT,
+            "variant": self.variant,
             "summary": f["summary"],
             "declared_readiness": f["declared_readiness"],
             "criteria": f["criteria"],
@@ -503,8 +514,8 @@ def build_graph(deps: Deps, checkpointer=None):
                 "code_revision": code_revision(),
                 "lock_fingerprint": lock_fingerprint(),
                 "clock": state["clock"],
-                "settings_profile": deps.settings.profile,
-                "limits": limits.__dict__,
+                "settings_profile": self.deps.settings.profile,
+                "limits": self.limits.__dict__,
                 "critic_model": state["critic_key"],
                 "critic_policy": state.get("critic_policy", "flag"),
                 "retrieval": {
@@ -517,6 +528,8 @@ def build_graph(deps: Deps, checkpointer=None):
         }
         if with_pack:
             payload["pack_text"] = state["pack_text"]
+        if state.get("native"):
+            payload["native"] = state["native"]  # Elastic-native variant: workflow execution and asset versions
         return build_assessment_doc(
             run_id=state["run_id"],
             scope=scope,
@@ -532,10 +545,10 @@ def build_graph(deps: Deps, checkpointer=None):
             revision=state["revision"],
         )
 
-    def persist_draft(state: HardenedState) -> dict:
+    def persist_draft(self, state: HardenedState) -> dict:
         out_hash = _criteria_hash(state["final"]["criteria"])
-        doc = create_assessment(deps.es, _doc(state, out_hash, with_pack=False))
-        ev(state).emit(
+        doc = create_assessment(self.deps.es, self._doc(state, out_hash, with_pack=False))
+        self.ev(state).emit(
             "persist",
             "draft_persisted",
             detail={
@@ -547,13 +560,13 @@ def build_graph(deps: Deps, checkpointer=None):
         )
         return {"assessment_id": doc["assessment_id"], "outcome": "draft"}
 
-    def persist_packet(state: HardenedState) -> dict:
-        doc = create_assessment(deps.es, _doc(state, state["pack_hash"], with_pack=True))
+    def persist_packet(self, state: HardenedState) -> dict:
+        doc = create_assessment(self.deps.es, self._doc(state, state["pack_hash"], with_pack=True))
         aid = doc["assessment_id"]
-        cur = deps.es.get(index=alias("assessments"), id=aid)
+        cur = self.deps.es.get(index=alias("assessments"), id=aid)
         if cur["_source"]["lifecycle"] == Lifecycle.draft.value:
             # Audit first: if the event store is unavailable this raises and the packet stays a draft (§12).
-            ev(state).emit(
+            self.ev(state).emit(
                 "persist", "review_packet_stored", detail={"assessment_id": aid, "pack_hash": state["pack_hash"]}
             )
             check_transition(
@@ -569,7 +582,7 @@ def build_graph(deps: Deps, checkpointer=None):
                     packet_persisted=True,
                 ),
             )
-            deps.es.index(
+            self.deps.es.index(
                 index=alias("assessments"),
                 id=aid,
                 document={**cur["_source"], "lifecycle": Lifecycle.awaiting_approval.value},
@@ -577,30 +590,30 @@ def build_graph(deps: Deps, checkpointer=None):
                 if_primary_term=cur["_primary_term"],
                 refresh="wait_for",
             )
-        ev(state).emit(
+        self.ev(state).emit(
             "persist",
             "review_packet_persisted",
             detail={"assessment_id": aid, "lifecycle": "awaiting_approval", "pack_hash": state["pack_hash"]},
         )
         return {"assessment_id": aid}
 
-    def human_review(state: HardenedState) -> Command[Literal["freeze_manifest", "human_review", "__end__"]]:
+    def human_review(self, state: HardenedState) -> Command[Literal["freeze_manifest", "human_review", "__end__"]]:
         aid = state["assessment_id"]
         # interrupt() first: everything above it re-runs on resume. The resume value is only a
         # wake-up signal; the decision is read from the authoritative review store.
         interrupt(
             {"assessment_id": aid, "engagement_id": state["engagement_id"], "action": "await delivery-lead decision"}
         )
-        rec = _record(deps.es, f"{aid}:review")
-        inval = _record(deps.es, f"{aid}:invalidation")
+        rec = _record(self.deps.es, f"{aid}:review")
+        inval = _record(self.deps.es, f"{aid}:invalidation")
         if inval is not None and rec is None:
             return Command(update={"outcome": "invalidated"}, goto=END)
         if rec is None:
             return Command(update={"outcome": "awaiting_approval"}, goto="human_review")  # spurious wake-up
         if rec["decision"] == "request_changes":
-            if state["revision"] >= limits.max_revisions:
+            if state["revision"] >= self.limits.max_revisions:
                 return Command(update={"outcome": "revision_limit"}, goto=END)
-            ev(state).emit(
+            self.ev(state).emit(
                 "human_review", "changes_requested_new_revision", detail={"from_revision": state["revision"]}
             )
             return Command(
@@ -617,8 +630,8 @@ def build_graph(deps: Deps, checkpointer=None):
             )
         return Command(update={"outcome": rec["decision"]}, goto=END)
 
-    def fail(state: HardenedState) -> dict:
-        ev(state).emit(
+    def fail(self, state: HardenedState) -> dict:
+        self.ev(state).emit(
             "persist",
             "run_failed",
             status="error",
@@ -627,20 +640,20 @@ def build_graph(deps: Deps, checkpointer=None):
         )
         return {"outcome": "error"}
 
-    def route_after_assess(state: HardenedState) -> Literal["critic", "retry_unparseable", "fail"]:
+    def route_after_assess(self, state: HardenedState) -> Literal["critic", "retry_unparseable", "fail"]:
         err = state.get("error")
         if not err:
             return "critic"
         if (
             err.get("kind") == "unparseable"
-            and state.get("attempt", 0) < limits.max_repairs
-            and not budget_error(state)
+            and state.get("attempt", 0) < self.limits.max_repairs
+            and not self.budget_error(state)
         ):
             return "retry_unparseable"  # spends the single bounded repair attempt
         return "fail"
 
-    def retry_unparseable(state: HardenedState) -> dict:
-        ev(state).emit("repair", "retry_after_unparseable_output", detail={"attempt": state.get("attempt", 0) + 1})
+    def retry_unparseable(self, state: HardenedState) -> dict:
+        self.ev(state).emit("repair", "retry_after_unparseable_output", detail={"attempt": state.get("attempt", 0) + 1})
         return {
             "attempt": state.get("attempt", 0) + 1,
             "error": None,
@@ -654,36 +667,39 @@ def build_graph(deps: Deps, checkpointer=None):
             ],
         }
 
+
+def build_graph(deps: Deps, checkpointer=None):
+    s = HardenedSteps(deps)
     transient = RetryPolicy(max_attempts=3, initial_interval=1.0, retry_on=(ConnectionError, TimeoutError))
     b = StateGraph(HardenedState)
-    b.add_node("authorize", authorize)
-    b.add_node("freeze_manifest", freeze, retry_policy=transient)
-    b.add_node("retrieve_guidance", retrieve_guidance, retry_policy=transient)
-    b.add_node("gate", gate)
-    b.add_node("assess", assess)
-    b.add_node("critic", critic)
-    b.add_node("validate", validate_node)
-    b.add_node("repair", bump_attempt)
-    b.add_node("finalize", finalize_node)
-    b.add_node("compose_pack", compose_pack)
-    b.add_node("persist_packet", persist_packet, retry_policy=transient)
-    b.add_node("persist_draft", persist_draft, retry_policy=transient)
-    b.add_node("human_review", human_review)
-    b.add_node("fail", fail)
+    b.add_node("authorize", s.authorize)
+    b.add_node("freeze_manifest", s.freeze, retry_policy=transient)
+    b.add_node("retrieve_guidance", s.retrieve_guidance, retry_policy=transient)
+    b.add_node("gate", s.gate)
+    b.add_node("assess", s.assess)
+    b.add_node("critic", s.critic)
+    b.add_node("validate", s.validate_node)
+    b.add_node("repair", s.bump_attempt)
+    b.add_node("finalize", s.finalize_node)
+    b.add_node("compose_pack", s.compose_pack)
+    b.add_node("persist_packet", s.persist_packet, retry_policy=transient)
+    b.add_node("persist_draft", s.persist_draft, retry_policy=transient)
+    b.add_node("human_review", s.human_review)
+    b.add_node("fail", s.fail)
     b.add_edge(START, "authorize")
     b.add_edge("authorize", "freeze_manifest")
     b.add_edge("freeze_manifest", "retrieve_guidance")
     b.add_edge("retrieve_guidance", "gate")
     b.add_edge("gate", "assess")
-    b.add_node("retry_unparseable", retry_unparseable)
-    b.add_conditional_edges("assess", route_after_assess, ["critic", "retry_unparseable", "fail"])
+    b.add_node("retry_unparseable", s.retry_unparseable)
+    b.add_conditional_edges("assess", s.route_after_assess, ["critic", "retry_unparseable", "fail"])
     b.add_edge("retry_unparseable", "assess")
     b.add_edge("critic", "validate")
     b.add_conditional_edges(
-        "validate", lambda s: "repair" if route_after_validate(s) == "assess" else "finalize", ["repair", "finalize"]
+        "validate", lambda x: "repair" if s.route_after_validate(x) == "assess" else "finalize", ["repair", "finalize"]
     )
     b.add_edge("repair", "assess")
-    b.add_conditional_edges("finalize", route_after_finalize, ["compose_pack", "persist_draft"])
+    b.add_conditional_edges("finalize", s.route_after_finalize, ["compose_pack", "persist_draft"])
     b.add_edge("compose_pack", "persist_packet")
     b.add_edge("persist_packet", "human_review")
     b.add_edge("persist_draft", END)

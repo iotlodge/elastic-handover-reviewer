@@ -1,0 +1,13 @@
+{
+  "id": "ehr.list_engagements",
+  "type": "esql",
+  "description": "List the synthetic engagements the current user can see, with customer and delivery lead.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "query": "FROM ehr-engagements | KEEP engagement_id, name, customer_id, consultant_id, delivery_lead_id | SORT engagement_id | LIMIT 50",
+    "params": {}
+  }
+}

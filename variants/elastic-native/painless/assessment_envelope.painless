@@ -1,0 +1,26 @@
+// Runs after the checks on every write to ehr-cloud-assessments (index.final_pipeline): records who
+// submitted it (stamped by Elasticsearch, never taken from the request), summary fields for Kibana,
+// and drops the bulky evidence copies (the evidence stays in ehr-artifacts / ehr-cloud-submissions).
+String who = ctx._who == null ? null : ctx._who.username;
+ctx.remove('_who');
+if (who == null) { throw new IllegalArgumentException('no authenticated user'); }
+ctx.submitted_by = who;
+ctx.assessment_id = ctx._id;
+ctx.team_id = ctx.engagement.team_id;
+ctx.customer_id = ctx.engagement.customer_id;
+ctx.engagement_id = ctx.engagement.engagement_id;
+Map statuses = new TreeMap();
+for (def k : ctx.gate.keySet()) { statuses.put(k, ctx.gate.get(k).get('status')); }
+ctx.criteria_status = statuses;
+int disputed = 0;
+for (def c : ctx.final.criteria) { for (def cl : c.get('claims')) { if (cl.get('disputed')) { disputed++; } } }
+ctx.disputed_claims = disputed;
+ctx.unresolved_findings = ctx.final.findings.size();
+List versions = new ArrayList();
+for (def e : ctx.manifest.entries) { versions.add(e.get('version_id')); }
+ctx.artifact_versions = versions;
+ctx.manifest_hash = ctx.manifest.manifest_hash;
+ctx.checks_passed = ctx.final.checks_passed;
+ctx.synthetic = true;
+ctx.remove('artifacts');
+ctx.remove('criteria');

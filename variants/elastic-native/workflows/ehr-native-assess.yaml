@@ -1,0 +1,270 @@
+name: ehr-native-assess
+enabled: true
+description: 'Engagement handover assessment (synthetic demo). Retrieval and interpretation only: the handover reviewer app sets statuses, validates citations, and records approval and export.'
+tags:
+- ehr
+- synthetic-demo
+triggers:
+- type: manual
+inputs:
+- name: run_id
+  type: string
+  required: true
+- name: revision
+  type: string
+  required: true
+- name: engagement_id
+  type: string
+  required: true
+- name: customer_id
+  type: string
+  required: true
+- name: team_id
+  type: string
+  required: true
+- name: clock
+  type: string
+  required: true
+- name: guidance
+  type: string
+  required: false
+  default: ''
+- name: reviewer_feedback
+  type: string
+  required: false
+  default: ''
+- name: validation_feedback
+  type: string
+  required: false
+  default: ''
+steps:
+- name: engagement
+  type: elasticsearch.search
+  with:
+    index: ehr-engagements
+    query: &id001
+      bool:
+        filter:
+        - term:
+            team_id: '{{ inputs.team_id }}'
+        - term:
+            customer_id: '{{ inputs.customer_id }}'
+        - term:
+            engagement_id: '{{ inputs.engagement_id }}'
+    size: 1
+- name: criteria
+  type: elasticsearch.search
+  with:
+    index: ehr-criteria
+    query: *id001
+    sort:
+    - criterion_id: asc
+    size: 200
+    track_total_hits: true
+- name: artifacts
+  type: elasticsearch.search
+  with:
+    index: ehr-artifacts-scope-{{ inputs.customer_id | downcase }}
+    query: *id001
+    sort:
+    - version_id: asc
+    size: 500
+    track_total_hits: true
+- name: packet
+  type: console
+  with:
+    message: 'Assessment date: {{ inputs.clock }}
+
+
+      <engagement>{{ steps.engagement.output.hits.hits[0]._source | json }}</engagement>
+
+
+      <requirement_set>{{ steps.criteria.output.hits.hits | map: ''_source'' | json }}</requirement_set>
+
+
+      <evidence>
+
+      {%- for h in steps.artifacts.output.hits.hits -%}
+
+      <document version_id="{{ h._source.version_id }}" evidence_type="{{ h._source.evidence_type }}" authority="{{ h._source.authority }}" status="{{ h._source.status }}" availability="{{ h._source.availability }}" effective_at="{{ h._source.effective_at }}" title="{{ h._source.title }}">
+
+      <facts>{{ h._source.facts | json }}</facts>
+
+      <content>
+
+      {% if h._source.availability == "available" %}{{ h._source.content }}{% else %}[CONTENT UNAVAILABLE: source system did not return this document]{% endif %}
+
+      </content>
+
+      </document>
+
+
+      {% endfor -%}
+
+      </evidence>'
+- name: assess
+  type: ai.agent
+  agent-id: ehr-native-assessor
+  inference-id: .anthropic-claude-5-sonnet-chat_completion
+  with:
+    message: '{{ steps.packet.output }}{{ inputs.guidance }}{{ inputs.reviewer_feedback }}{{ inputs.validation_feedback }}
+
+
+      Assess every criterion and return the structured assessment.'
+    schema:
+      additionalProperties: false
+      properties:
+        readiness:
+          enum:
+          - ready
+          - not_ready
+          - insufficient_evidence
+          type: string
+        summary:
+          type: string
+        criteria:
+          items:
+            additionalProperties: false
+            properties:
+              criterion_id:
+                type: string
+              status:
+                enum:
+                - satisfied
+                - unsatisfied
+                - unknown
+                - conflicting
+                type: string
+              claims:
+                items:
+                  additionalProperties: false
+                  properties:
+                    claim_id:
+                      type: string
+                    kind:
+                      enum:
+                      - observation
+                      - inference
+                      - recommendation
+                      type: string
+                    text:
+                      type: string
+                    source_refs:
+                      items:
+                        additionalProperties: false
+                        properties:
+                          version_id:
+                            type: string
+                          excerpt:
+                            type: string
+                        required:
+                        - version_id
+                        - excerpt
+                        type: object
+                      type: array
+                    supports:
+                      items:
+                        type: string
+                      type: array
+                  required:
+                  - claim_id
+                  - kind
+                  - text
+                  - source_refs
+                  - supports
+                  type: object
+                type: array
+              contradictions:
+                items:
+                  type: string
+                type: array
+              missing_evidence:
+                items:
+                  type: string
+                type: array
+              recommended_next_action:
+                anyOf:
+                - type: string
+                - type: 'null'
+              responsible_owner:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - criterion_id
+            - status
+            - claims
+            - contradictions
+            - missing_evidence
+            - recommended_next_action
+            - responsible_owner
+            type: object
+          type: array
+      required:
+      - readiness
+      - summary
+      - criteria
+      type: object
+- name: critic
+  type: ai.agent
+  agent-id: ehr-native-critic
+  inference-id: .zai-glm-5.3-chat_completion
+  with:
+    message: "{{ steps.packet.output }}\n\n<claims>\n{%- for c in steps.assess.output.structured_output.criteria -%}{%- for cl in c.claims %}\n<claim criterion_id=\"{{ c.criterion_id }}\" claim_id=\"{{ cl.claim_id }}\" kind=\"{{ cl.kind }}\" supports=\"{{ cl.supports | join: ',' }}\">{{ cl.text }}{% for r in cl.source_refs %}\n  <citation version_id=\"{{ r.version_id }}\">{{ r.excerpt }}</citation>{% endfor %}\n</claim>{% endfor %}{% endfor %}\n</claims>\n\n<draft_listed_contradictions>\n{%- for c in steps.assess.output.structured_output.criteria -%}{% if c.contradictions.size > 0 %}\n{{ c.criterion_id }}: {{ c.contradictions | json }}{% endif %}{% endfor %}\n</draft_listed_contradictions>"
+    schema:
+      additionalProperties: false
+      properties:
+        claim_verdicts:
+          items:
+            additionalProperties: false
+            properties:
+              claim_id:
+                type: string
+              verdict:
+                enum:
+                - supported
+                - unsupported
+                - overstated
+                - not_checkable
+                type: string
+              reason:
+                type: string
+            required:
+            - claim_id
+            - verdict
+            - reason
+            type: object
+          type: array
+        missed_contradictions:
+          items:
+            additionalProperties: false
+            properties:
+              criterion_id:
+                type: string
+              version_ids:
+                items:
+                  type: string
+                type: array
+              description:
+                type: string
+            required:
+            - criterion_id
+            - version_ids
+            - description
+            type: object
+          type: array
+      required:
+      - claim_verdicts
+      - missed_contradictions
+      type: object
+- name: await_review
+  type: waitForApproval
+  timeout: 7d
+  with:
+    message: 'Handover assessment {{ inputs.run_id }} revision {{ inputs.revision }}: decide in the handover reviewer app. This pause mirrors that decision; it releases nothing.'
+    approveLabel: Mirror approval
+    rejectLabel: Mirror rejection
+- name: record_outcome
+  type: console
+  with:
+    message: 'Mirrored decision for {{ inputs.run_id }}: {{ steps.await_review.output | json }}'

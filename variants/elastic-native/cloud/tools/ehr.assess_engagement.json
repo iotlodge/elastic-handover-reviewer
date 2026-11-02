@@ -1,0 +1,15 @@
+{
+  "id": "ehr.assess_engagement",
+  "type": "workflow",
+  "description": "Start a handover assessment of one engagement (about 2 minutes). Returns a workflow execution id; that id is the assessment id.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "workflow_id": "ehr-cloud-assess"
+  },
+  "confirmation": {
+    "askUser": "never"
+  }
+}

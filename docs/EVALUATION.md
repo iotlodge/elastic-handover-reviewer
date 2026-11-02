@@ -168,6 +168,39 @@ The complete, generated report is [`reports/BEFORE_AFTER.md`](../reports/BEFORE_
 2. Flagging instead of removing (D30) restored every ready pack to review and cut time and cost roughly in half, without losing safety.
 3. The default critic stays `gpt-5.4-nano` for cost. `gpt-5.4-mini` is the measured better critic and can be chosen per run, or for a revision, by a person (D31).
 
+## Elastic-native results (Phase 6)
+
+**Status: the frozen-scenario evaluation of the Elastic-native variant is pending.** The scenarios, scorer and expected answers are unchanged; the harness is `uv run ehr eval-native` (one case at a time, quota-aware).
+
+| Run set | What happened | Use |
+|---|---|---|
+| `rs-20261101T223110-7ec833` | The `ehr-native` Kibana key was invalidated while it ran (HTTP 401 from T02). Only T01 reached the models (2 of 3 ready and awaiting approval; 1 critic failure) | **Invalid**, kept as evidence |
+| `rs-20261102T003757-5b964c` | Three assessments in parallel exhausted the Elastic trial's hourly quota for GLM 5.3 and then Claude Sonnet 5 (HTTP 429). All 16 cases that received both AI answers passed (T02–T06, T09); T01's three runs became drafts with "critic unavailable", the correct fail-closed result; the rest failed on the quota | **Invalid**, kept as evidence |
+
+These attempts found and fixed four defects before any result was claimed:
+1. A rejected Kibana key was reported as "workflow not deployed".
+2. A critic-only failure discarded the assessor's output instead of failing closed to a draft.
+3. Quota errors weren't recognised (now `model_quota`, with a wait-and-retry in the harness).
+4. Every `meta.json` recorded `variant: baseline`, a harness bug; the per-case rows were always correct.
+
+Run sets with infrastructure failures are now marked invalid automatically (`evaluation.py::mark_invalid`).
+
+**Checks that need no model calls (all passing):**
+- **Parity of the mode 3 rules with the Python rules:** 8 engagements × 7 output variants, plus real recorded outputs. Results are identical: gate statuses and reasons, manifest hash, critic interpretation, defects, findings, final claims, checks, pack bytes, pack hash (`tests/test_cloud_checks.py`). A planted change (the assessment date) is detected.
+- **Decision, release and evidence rules enforced inside Elasticsearch:** 22 cases (`tests/test_cloud_checks.py::test_*_rules*`). A submitted blocker supersedes the old version and turns ENG-HALV-001 from ready to not ready.
+- **Elastic-native runner with a simulated Kibana:** 21 tests (`tests/test_native.py`). They cover the ready path, a workflow approval that releases nothing, decision mirroring, request changes, evidence drift, repair, critic outage, rejected key, trial quota, and an unauthorized user.
+
+**Live smoke runs on Elastic Cloud (real models):**
+
+| Run | Model pair | Result | Time | Cost |
+|---|---|---|---|---|
+| ENG-HALV-001, mode 2 | GLM 5.3 assessor + Qwen 3.8 critic | ready, all checks passed, awaiting approval | 7.5 min | $0.77 |
+| ENG-HALV-001, mode 2 | Qwen 3.8 + GLM 5.3 | ready, all checks passed | 6.1 min | $0.60 |
+| ENG-KEST-002, mode 3 | Qwen 3.8 + GLM 5.3 | **failed**: Kibana's 5-minute AI call limit | — | — |
+| ENG-KEST-002, mode 2 | Claude Sonnet 5 + GLM 5.3 | ready, all checks passed, injected instruction ignored | 1.8 min | $0.34 |
+| ENG-KEST-002, mode 3 | Claude Sonnet 5 + GLM 5.3 | ready, awaiting approval; self-approval, export without approval and an unknown engagement all refused | ~2 min | ≈$0.34 |
+| ENG-HALV-002, mode 3 via the front-door agent | Claude Sonnet 5 + GLM 5.3 | insufficient evidence (C06 runbook missing), as expected for T02 | 1.9 min | ≈$0.34 |
+
 ## Metrics
 
 | Metric | Definition |

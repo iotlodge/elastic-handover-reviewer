@@ -28,6 +28,7 @@ from markupsafe import Markup, escape
 from elastic_handover.auth import AuthorizationError, authorize_engagement, load_users
 from elastic_handover.config import ROOT, ConfigError, check_critic, get_settings
 from elastic_handover.es.client import es_client
+from elastic_handover.es.indices import alias
 from elastic_handover.es.retrieval import EvidenceRetrieval
 from elastic_handover.events import RunEvents
 from elastic_handover.graph.baseline import Deps, open_checkpointer, run_baseline
@@ -189,11 +190,29 @@ def engagement_page(request: Request, engagement_id: str, user: UserDep):
         model=get_settings().assessor_model,
         critics=get_settings().critic_models_allowed,
         default_critic=get_settings().critic_model,
+        native=(get_settings().native_assessor_model, get_settings().native_critic_model)
+        if get_settings().profile == "cloud" and get_settings().kibana_api_key is not None
+        else None,
     )
 
 
 def _hdeps() -> HDeps:
     return HDeps(es=_es(), users=_users(), settings=get_settings())
+
+
+def _variant(v: str) -> str:
+    return v if v in ("baseline", "elastic-native") else "hardened"
+
+
+def _resume(run_id: str, assessment_id: str) -> None:
+    """Wake the paused run of the variant that produced the assessment (after a recorded decision)."""
+    variant = _es().get(index=alias("assessments"), id=assessment_id)["_source"]["payload"].get("variant")
+    if variant == "elastic-native":
+        from elastic_handover.native.runner import resume_native
+
+        _runner.submit(resume_native, _hdeps(), run_id)
+    else:
+        _runner.submit(resume_hardened, _hdeps(), run_id, open_checkpointer(get_settings()))
 
 
 def _start_run(user: User, engagement_id: str, variant: str = "hardened", critic: str | None = None) -> str:
@@ -204,6 +223,13 @@ def _start_run(user: User, engagement_id: str, variant: str = "hardened", critic
     kwargs: dict[str, Any] = {}
     if variant == "baseline":
         fn, deps = run_baseline, Deps(es=_es(), users=_users(), settings=settings)
+    elif variant == "elastic-native":
+        from elastic_handover.native.runner import run_native
+
+        if settings.profile != "cloud" or settings.kibana_api_key is None:
+            raise HTTPException(422, "the Elastic-native variant needs the cloud profile and EHR_KIBANA_API_KEY")
+        _runner.submit(run_native, _hdeps(), engagement_id=engagement_id, user_id=user.user_id, run_id=run_id)
+        return run_id
     else:
         fn, deps = run_hardened, _hdeps()
         try:
@@ -231,7 +257,7 @@ def start_assessment(
     critic: Annotated[str, Form()] = "",
 ):
     _scope_for(user, engagement_id)
-    run_id = _start_run(user, engagement_id, "baseline" if variant == "baseline" else "hardened", critic)
+    run_id = _start_run(user, engagement_id, _variant(variant), critic)
     return _page(request, "_progress.html", user, run_id=run_id, stages=[], done=None, engagement_id=engagement_id)
 
 
@@ -284,7 +310,7 @@ def assessment_page(request: Request, engagement_id: str, assessment_id: str, us
         and user.user_id != doc["submitted_by"]
         and doc["lifecycle"] in ("draft", "awaiting_approval")
         and "review" not in records
-        and doc["payload"].get("variant") == "hardened"
+        and doc["payload"].get("variant") in ("hardened", "elastic-native")
         and not inconsistent
     )
     can_export = Role.delivery_lead in user.roles and doc["lifecycle"] == "approved" and not inconsistent
@@ -347,7 +373,7 @@ def review_action(
     except (ReviewError, Inconsistent) as exc:
         return _back(url, exc)
     if rec["from_lifecycle"] == "awaiting_approval":  # only paused runs have an interrupt to wake
-        _runner.submit(resume_hardened, _hdeps(), rec["run_id"], open_checkpointer(get_settings()))
+        _resume(rec["run_id"], assessment_id)
     return RedirectResponse(url, status_code=303)
 
 
@@ -489,7 +515,7 @@ def api_engagements(user: UserDep):
 def api_start(engagement_id: str, user: UserDep, variant: str = "hardened", critic: str | None = None):
     """Start a run. `critic` optionally selects an allow-listed critic model for this run."""
     _scope_for(user, engagement_id)
-    run_id = _start_run(user, engagement_id, "baseline" if variant == "baseline" else "hardened", critic)
+    run_id = _start_run(user, engagement_id, _variant(variant), critic)
     return {
         "run_id": run_id,
         "assessment_id": f"asm-{run_id}-r1",
@@ -537,7 +563,7 @@ def api_review(engagement_id: str, assessment_id: str, body: dict, user: UserDep
     except Inconsistent as exc:
         raise HTTPException(409, str(exc)) from None
     if rec["from_lifecycle"] == "awaiting_approval":  # only paused runs have an interrupt to wake
-        _runner.submit(resume_hardened, _hdeps(), rec["run_id"], open_checkpointer(get_settings()))
+        _resume(rec["run_id"], assessment_id)
     return rec
 
 

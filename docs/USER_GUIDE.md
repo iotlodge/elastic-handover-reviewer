@@ -16,17 +16,20 @@ You choose an engagement and ask for an assessment. The tool then:
 
 Nothing is released unless a delivery lead approves it, and nothing changes once it is approved. If the evidence changes after approval, the approval is withdrawn automatically.
 
-## 2. Two ways to run an assessment ("variants")
+## 2. Three ways to run an assessment ("variants")
 
-| | **Hardened** (use this) | **Baseline** (comparison only) |
-|---|---|---|
-| Purpose | The real workflow | Shows what a single AI call would do without safeguards |
-| Who decides readiness | Fixed evidence rules | The AI's own judgment |
-| Statements checked | Yes: automatic quote checks (failures removed), plus an independent AI checker whose doubts are shown to you as *disputed* | No, only recorded |
-| Human approval and export | Yes | No |
-| Typical cost per assessment | about 1 cent (about 3 cents with the stronger checker) | about half a cent |
+| | **Hardened** (use this) | **Elastic-native** (on Elastic Cloud) | **Baseline** (comparison only) |
+|---|---|---|---|
+| Purpose | The real workflow | The same workflow run by Elastic's own Workflows and Agent Builder | Shows what a single AI call would do without safeguards |
+| Who decides readiness | Fixed evidence rules | The same fixed evidence rules | The AI's own judgment |
+| Statements checked | Yes: automatic quote checks (failures removed), plus an independent AI checker whose doubts are shown to you as *disputed* | Yes, the same checks | No, only recorded |
+| Human approval and export | Yes | Yes, the same screens and rules | No |
+| AI models | Small paid models (Claude Haiku, GPT-5.4 nano/mini) | Models hosted by Elastic (Claude Sonnet 5 drafts, GLM 5.3 checks) | Claude Haiku |
+| Typical time and cost per assessment | about 1 minute, about 1 cent (about 3 cents with the stronger checker) | about 2 minutes, about 34 cents | under 30 seconds, about half a cent |
 
-A third variant, built on Elastic's own Agent Builder and Workflows features, is planned for a later phase. It will use the same data and the same tests, so the three can be compared directly (see §9).
+**Trying it without installing anything?** Use the [cloud walkthrough](CLOUD_WALKTHROUGH.md): it runs entirely in Kibana, with a chat assistant as the front door.
+
+For you, Hardened and Elastic-native look and behave the same: the same statuses, the same review screen, the same approval rules. Elastic-native appears on the engagement page only when the application is connected to Elastic Cloud. In Kibana it additionally shows each run as a workflow execution. That execution has its own "approve" pause, which only **mirrors** your decision in this application: approving it in Kibana releases nothing.
 
 ## 3. First run (about 5 minutes)
 
@@ -169,13 +172,19 @@ Assessments use only approved, unexpired guidance from your own team, and each a
 
 - **Models.** These are set in `.env`: `EHR_ASSESSOR_MODEL` (default `claude-haiku-5-5`), `EHR_CRITIC_MODEL` (default `gpt-5.4-nano`, which must be the other provider), `EHR_CRITIC_MODELS_ALLOWED` (the models people may choose per run; default nano and mini), and `EHR_CRITIC_POLICY` (`flag`, the default, keeps doubted claims as disputed; `remove` drops them). The choices are in `src/elastic_handover/llm.py::MODELS`. Change a model only together with a re-run evaluation (`./dev.sh eval both`) and a new entry in `docs/DECISIONS.md`.
 - **Evaluations.**
-  - Commands: `./dev.sh eval baseline|hardened|both [reps]`.
+  - Commands: `./dev.sh eval baseline|hardened|both|elastic-native [reps]` (elastic-native needs the cloud profile).
   - Results go to `reports/<variant>/<run_set>/summary.md` and the `ehr-evaluations` index.
   - The expected answers are frozen. If the demo data changes, the harness refuses to run until the expectations are reviewed and frozen again.
 - **Elastic Cloud.**
   - In `.env`, set `EHR_PROFILE=cloud`, `EHR_ES_CLOUD_ID` (or an `https://` endpoint), `EHR_ES_API_KEY` and `EHR_ES_SETUP_API_KEY`.
   - Create the two API keys in Kibana from `schemas/elasticsearch/app-role.json` and `setup-role.json`.
   - Then run `uv run ehr setup-indices`, `uv run ehr seed` and `./dev.sh status`. The business logic and the demo data are unchanged.
+  - Remove `EHR_PROFILE=cloud` from `.env` to work on the local stack again.
 - **Reset and retention.** `./dev.sh reset` reloads only the synthetic demo indices. `./dev.sh destroy` removes the local containers and their data.
 - **Upgrades.** Versions are pinned in `uv.lock` and `docker-compose.yml`. After any upgrade, run `./dev.sh check` and `./dev.sh test all`.
-- **Elastic-native variant (planned, Phase 6).** It will run on an Elastic Cloud trial with Agent Builder and Workflows, reuse the same indices, demo data and scorer, and keep approval and export enforcement in this application's server. Until then `VARIANT=elastic-native ./dev.sh …` reports that it isn't built yet.
+- **Elastic-native variant.**
+  - Needs the cloud profile plus a third key, `EHR_KIBANA_API_KEY`, created from `schemas/elasticsearch/native-role.json`.
+  - `./dev.sh native-deploy` creates or updates the two agents and the workflow, then checks models, tools and key privileges. Re-run it after changing `EHR_NATIVE_ASSESSOR_MODEL` / `EHR_NATIVE_CRITIC_MODEL` (Elastic-hosted, different vendors); runs refuse to start against an out-of-date workflow.
+  - What is deployed is committed under `variants/elastic-native/` and generated from the same prompts and output formats as the hardened variant (`uv run ehr native-render`).
+  - Kibana keeps every workflow execution, including the evidence packet sent to the agents, under Kibana's own retention; `./dev.sh reset` does not remove it.
+  - Details and the comparison with the hardened variant: [variants/elastic-native/README.md](../variants/elastic-native/README.md).

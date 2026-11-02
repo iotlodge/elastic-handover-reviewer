@@ -1,0 +1,29 @@
+{
+  "description": "ehr-cloud-records final pipeline: stamp actor, enforce decision and export rules.",
+  "_meta": {
+    "synthetic_demo": true
+  },
+  "processors": [
+    {
+      "set_security_user": {
+        "field": "_who",
+        "properties": [
+          "username"
+        ]
+      }
+    },
+    {
+      "script": {
+        "tag": "ehr-record_rules",
+        "lang": "painless",
+        "source": "// Decision and export rules for ehr-cloud-records (index.final_pipeline). `actor` is stamped by\n// Elasticsearch from the authenticated user. Every refusal message is shown to the tester as the\n// workflow step's error. Records are create-only with deterministic ids: <assessment>:review, :export.\n// Mirrors lifecycle.py (D3) and review.py decide/export.\nString actor = ctx._who == null ? null : ctx._who.username;\nctx.remove('_who');\nif (actor == null) { throw new IllegalArgumentException('no authenticated user'); }\nctx.actor = actor;\nString aid = ctx.assessment_id;\nif (aid == null || aid.isEmpty()) { throw new IllegalArgumentException('assessment_id is required'); }\nif (ctx.kind == 'decision') {\n  if (ctx._id != aid + ':review') { throw new IllegalArgumentException('decision record id must be <assessment_id>:review'); }\n  if (!['approve', 'request_changes', 'reject'].contains(ctx.decision)) { throw new IllegalArgumentException('decision must be approve, request_changes or reject'); }\n  if (ctx.reason == null || ctx.reason.trim().isEmpty()) { throw new IllegalArgumentException('a reason is required for every decision'); }\n  if (actor == ctx.submitted_by) { throw new IllegalArgumentException('refused: the person who ran this assessment cannot decide on it; another delivery lead must'); }\n  if (ctx.decision == 'approve') {\n    if (ctx.assessment_lifecycle != 'awaiting_approval') { throw new IllegalArgumentException('refused: only an assessment awaiting approval can be approved; this one is ' + ctx.assessment_lifecycle + ' (readiness or checks did not pass)'); }\n    if (ctx.rederived_checks_hash == null || ctx.rederived_checks_hash != ctx.assessment_checks_hash) { throw new IllegalArgumentException('refused: the evidence or the stored assessment changed since it was produced; run the assessment again'); }\n    if (ctx.disputes != null && ctx.disputes > 0 && ctx.acknowledged_disputes != true) { throw new IllegalArgumentException('refused: ' + ctx.disputes + ' claim(s) are disputed by the independent checker; read them in the assessment and set acknowledge_disputes to true'); }\n  }\n} else if (ctx.kind == 'export') {\n  if (ctx._id != aid + ':export') { throw new IllegalArgumentException('export record id must be <assessment_id>:export'); }\n  if (ctx.review_decision != 'approve') { throw new IllegalArgumentException('refused: no approval is recorded for this assessment'); }\n  if (ctx.review_actor == null || ctx.review_actor == ctx.submitted_by) { throw new IllegalArgumentException('refused: the recorded approval is not valid (approver is the submitter)'); }\n  if (ctx.review_checks_hash != ctx.assessment_checks_hash) { throw new IllegalArgumentException('refused: the approval does not match this assessment'); }\n  if (ctx.rederived_checks_hash == null || ctx.rederived_checks_hash != ctx.assessment_checks_hash) { throw new IllegalArgumentException('refused: the evidence changed after approval; the approval no longer applies. Run the assessment again'); }\n} else {\n  throw new IllegalArgumentException('kind must be decision or export');\n}\nctx.record_id = ctx._id;\nctx.synthetic = true;\n"
+      }
+    },
+    {
+      "set": {
+        "field": "decided_at",
+        "value": "{{{_ingest.timestamp}}}"
+      }
+    }
+  ]
+}

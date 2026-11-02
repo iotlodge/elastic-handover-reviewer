@@ -1,0 +1,15 @@
+{
+  "id": "ehr.submit_evidence",
+  "type": "workflow",
+  "description": "Submit a new version of an evidence document for an engagement.",
+  "tags": [
+    "ehr",
+    "synthetic-demo"
+  ],
+  "configuration": {
+    "workflow_id": "ehr-cloud-add-evidence"
+  },
+  "confirmation": {
+    "askUser": "always"
+  }
+}

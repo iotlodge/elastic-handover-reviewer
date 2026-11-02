@@ -1,0 +1,31 @@
+{
+  "_comment": "Elastic Cloud only. Kibana API key for the Elastic-native variant (mode 2: deploys and runs the Agent Builder agents and the workflow; read-only on the evidence) and for mode 3 maintenance: deploying the walkthrough workflows, the front-door agent, data views and the monitoring dashboard, and running the walkthrough's consultant steps in automated checks. It can create (never overwrite) mode 3 records, which Elasticsearch stamps with its owner and checks in the ingest pipelines. It reads run events, evaluation results and assessments for monitoring; it cannot read or write the app's review records, write evidence, or administer the cluster.",
+  "ehr_native": {
+    "cluster": ["monitor", "monitor_inference", "read_pipeline"],
+    "indices": [
+      {
+        "names": ["ehr-engagements*", "ehr-artifacts*", "ehr-criteria*", "ehr-knowledge*", "ehr-assessments*", "ehr-evaluations*", "ehr-runs-events"],
+        "privileges": ["read", "view_index_metadata"]
+      },
+      {
+        "names": ["ehr-cloud-*"],
+        "privileges": ["read", "view_index_metadata", "create_doc"]
+      }
+    ],
+    "applications": [
+      {
+        "application": "kibana-.kibana",
+        "privileges": [
+          "feature_agentBuilder.all",
+          "feature_workflowsManagement.all",
+          "feature_actions.read",
+          "feature_indexPatterns.all",
+          "feature_discover_v2.read",
+          "feature_dashboard_v2.all",
+          "feature_visualize_v2.all"
+        ],
+        "resources": ["space:default"]
+      }
+    ]
+  }
+}

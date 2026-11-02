@@ -2,7 +2,22 @@
 
 **An evidence-checked "ready for handover?" review for Elastic Professional Services teams. AI does the preparation; a delivery lead makes the decision.**
 
-> Status: Phases 1–5 complete (foundation, baseline, trust controls, verification, documentation). The secondary Elastic-native variant (Phase 6) and the Elastic Cloud run follow once a trial deployment is available. Everything here uses **synthetic, fictional data**. No customer readiness is certified.
+> Status: Phases 1–5 complete. Phase 6 (Elastic Cloud and the Elastic-native variant) is built and running on an Elastic Cloud deployment, including a no-install walkthrough in Kibana. Its evaluation and the invited-tester acceptance are in progress. Everything here uses **synthetic, fictional data**. No customer readiness is certified.
+
+## Start here
+
+| You are… | Go to | You need |
+|---|---|---|
+| **Trying it on Elastic Cloud** (reviewers, testers, leaders): nothing to install | [docs/CLOUD_WALKTHROUGH.md](docs/CLOUD_WALKTHROUGH.md). Sign in to Kibana, open **Agent Builder → "Handover reviewer: start here"**, and type *Start the tour* | The Kibana link and two logins (consultant and delivery lead) from the deployment owner |
+| **Running it on your own machine** | [Try it](#try-it) below: `./dev.sh setup`, then `./dev.sh web` | Docker, uv, and Anthropic + OpenAI keys |
+| **Reviewing the design** | [For architects](#for-architects) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Nothing |
+
+The same review runs in three ways (modes). The rules and the demo data are the same in all three:
+1. **Full local:** everything on a laptop, LangGraph workflow, the developer's own AI keys.
+2. **Mixed:** the app on a laptop, the data and (optionally) the AI on Elastic Cloud.
+3. **Fully on Elastic Cloud:** Kibana only. Elastic Workflows and Agent Builder do the steps, Elasticsearch enforces the rules, and Elastic hosts the AI.
+
+*Why and how they differ* is explained in [docs/CLOUD_WALKTHROUGH.md](docs/CLOUD_WALKTHROUGH.md#how-the-cloud-build-relates-to-the-developer-build).
 
 ---
 
@@ -77,7 +92,7 @@ All figures use the selected model (Claude Haiku 5.5), three repetitions per tes
 |---|---|---|---|
 | **Hardened** (primary) | The full workflow: fixed rules, AI drafting, independent AI check, automatic checks, one correction round, human approval, safe release | Built | Day-to-day use |
 | **Baseline** | One AI call with the same evidence, no safeguards | Built | Before/after comparison only |
-| **Elastic-native** (secondary) | The same job built on Elastic Agent Builder and Workflows, reusing the same data and tests | Planned (Phase 6, on an Elastic Cloud trial) | Comparing an Elastic-native operating model |
+| **Elastic-native** (secondary) | The same job on Elastic Cloud: Elastic Workflows fetch the evidence and run two Elastic-hosted AI models (no tools); readiness, quote checks, approval and release keep the same rules. It runs in two forms: driven by the app (mode 2), or entirely inside Kibana (mode 3, the [cloud walkthrough](docs/CLOUD_WALKTHROUGH.md)) | Built and running on Elastic Cloud. The frozen-scenario evaluation is in progress | Seeing the job run Elastic-natively; testing with nothing installed |
 
 ## Try it
 
@@ -105,11 +120,13 @@ VARIANT=baseline ./dev.sh assess ENG-HALV-001
 # Re-run the frozen tests (real AI calls, a few cents to under a dollar)
 ./dev.sh eval both
 
-# Elastic-native: planned
-VARIANT=elastic-native ./dev.sh assess ENG-HALV-001   # reports "not built yet"
+# Elastic-native (needs EHR_PROFILE=cloud and the three Elastic Cloud keys; see docs/OPERATIONS.md)
+./dev.sh native-deploy                                # agents + workflow on Elastic Cloud, then checks
+VARIANT=elastic-native ./dev.sh assess ENG-HALV-001   # mode 2: about 2 minutes, about $0.34, same review commands
+uv run ehr cloud-deploy                               # mode 3: everything a tester uses inside Kibana
 ```
 
-In the web UI, choose **Hardened** or **Baseline** on the engagement page. Run `./dev.sh help` for every command. The [user guide](docs/USER_GUIDE.md) explains each screen, status and role.
+In the web UI, choose **Hardened** or **Baseline** on the engagement page (and **Elastic-native** when connected to Elastic Cloud). Run `./dev.sh help` for every command. The [user guide](docs/USER_GUIDE.md) explains each screen, status and role.
 
 ---
 
@@ -143,12 +160,20 @@ In the web UI, choose **Hardened** or **Baseline** on the engagement page. Run `
   - The external harness sits outside the agents' reach.
   - Every case is reported per repetition, including failures and one documented scoring correction.
 
+- **Elastic-native (Phase 6):**
+  - **Mode 2:** an Elastic Workflow runs fixed, scoped searches, then two tool-less Agent Builder agents with structured output, Elastic-hosted Claude Sonnet 5 and GLM 5.3. The app cross-checks what was retrieved against its frozen evidence manifest and fails closed on any difference. It then runs the same code for gate, validation, pack, review and export (D33–D39).
+  - **Mode 3:** no Python. The checks are Painless ingest pipelines, byte-identical to the Python ones on every fixture (a parity test). Approval and release rules run as each index's mandatory pipeline, with the user identity stamped by Elasticsearch, document-level security for testers, and create-only records (D40).
+  - **Front door:** one Agent Builder agent, with confirmation prompts before decisions (D41).
+  - **Monitoring:** a Kibana dashboard.
+
 | Document | Contents |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, hardened workflow graph, who decides what, records and lifecycle |
+| [docs/CLOUD_WALKTHROUGH.md](docs/CLOUD_WALKTHROUGH.md) | **Testers start here:** sign in, the guided tour, what to expect, how the cloud build covers the LangGraph workflow, owner setup |
+| [variants/elastic-native/README.md](variants/elastic-native/README.md) | The Elastic-native variant: what runs where, and the comparison with the primary variant |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, hardened workflow graph, who decides what, records and lifecycle, the three variants |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every design decision with rationale and where it is enforced; known limitations |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | Scenarios, metrics, rubric, baseline and hardened results, scoring corrections |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Consultant, delivery lead, curator and maintainer usage for both variants |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Consultant, delivery lead, curator and maintainer usage for every variant |
 | [docs/SECURITY.md](docs/SECURITY.md) | Trust boundaries, where each is enforced and tested; what is not production-grade |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Local and Elastic Cloud profiles, configuration reference, failure behaviour, upgrades |
 | [docs/RATIONALE.md](docs/RATIONALE.md) | Half-page rationale: why this task, why Elasticsearch, why LangGraph, what the evaluation showed |
@@ -161,6 +186,9 @@ In the web UI, choose **Hardened** or **Baseline** on the engagement page. Run `
 dev.sh                     one entry point: stack, variants, demo, tests, evaluations
 src/elastic_handover/      graph/ (baseline, hardened) · policy/ (rules) · es/ (retrieval, indices)
                            review.py · ingest.py · validation.py · critic.py · pack.py · web/ · cli.py
+                           native/ (Elastic-native: Kibana client, agents + workflow, mode 2 runner, mode 3 cloud build)
+variants/elastic-native/   what is deployed to Elastic Cloud, generated from the code: agents, workflows,
+                           Painless rules, pipelines, tester roles, front-door agent, dashboard
 schemas/elasticsearch/     strict mappings and least-privilege role descriptors
 prompts/                   versioned prompts (content-hashed into every run record)
 fixtures/synthetic/        fictional team, customers, 8 engagements, 106 evidence versions
@@ -175,4 +203,12 @@ tests/                     unit and integration tests (AI calls stubbed; no cost
 - The data is synthetic. Ten scenarios show the controls work; they don't establish production reliability.
 - Local sign-in is a demo identity picker, not production authentication. The server still enforces every permission, and that is tested through the API directly.
 - Checking that a quote exists does not prove that it supports the claim. An independent AI judge scored meaning, and different judges disagree noticeably (about 50% vs 71% fully supported for the same packs), so a human spot check is required and still **pending**. Judge scores never decide a release.
-- Elastic Cloud operation is configured and documented but **not yet run**, because cloud credentials haven't been supplied. The Elastic-native variant is not built yet.
+- **Elastic Cloud:**
+  - Both variants run on an Elastic Cloud trial deployment (9.5.5).
+  - The Elastic-native variant uses Elastic-hosted models: Claude Sonnet 5 and GLM 5.3. An assessment costs about $0.34 and takes about 2 minutes, against about $0.01 and 1 minute for the primary variant.
+  - Kibana stops any single AI answer after 5 minutes, and the trial limits how much each model can be used per hour (D39, D42).
+- **Elastic-native evaluation:** two evaluation attempts were stopped by infrastructure, a revoked key and the trial quota. Both are kept, marked **invalid**. A clean run is pending. Every case in them that received both AI answers passed.
+- **Cloud walkthrough (mode 3):**
+  - The checks run as Elasticsearch rules. They are proven identical to the Python checks by a parity test.
+  - Approval is enforced by Elasticsearch roles. A delivery lead with Dev Tools access could still write a decision directly; Elasticsearch stamps their name on it and re-checks it at release.
+  - The acceptance test (an invited tester completes the walkthrough) is **in progress**.

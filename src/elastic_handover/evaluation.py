@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -48,6 +49,9 @@ VARIANT_BLURB = {
     "hardened": "Hardened = evidence gate + assessor + cross-provider critic + deterministic validation +\n"
     "> one bounded repair + durable human approval + version-bound export. Same frozen scenarios,\n"
     "> scorer and primary assessor model as the baseline; the prompt differs (assess_hardened.v1).",
+    "elastic-native": "Elastic-native = Elastic Workflow (scoped searches, tool-less Agent Builder assessor and\n"
+    "> critic on Elastic-hosted models, native approval pause) + the same Python gate, validation, repair,\n"
+    "> review and export as the hardened variant. Same frozen scenarios and scorer; runs on Elastic Cloud.",
 }
 
 
@@ -365,7 +369,7 @@ def _persist(
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {
         "run_set_id": run_set_id,
-        "variant": "baseline",
+        "variant": variant,
         "recorded_at": datetime.now(UTC).isoformat(),
         "manifest_version": exp["manifest_version"],
         "fixture_fingerprint": exp["fixture_fingerprint"],
@@ -665,6 +669,9 @@ def run_t10(
     setup_es,
     critic_key: str | None = None,
     critic_policy: str | None = None,
+    run_fn=None,
+    variant: str = "hardened",
+    bypass_probe=None,
 ) -> CaseResult:
     from elastic_handover.graph.hardened import run_hardened
     from elastic_handover.ingest import ArtifactSubmission, ingest_version
@@ -675,15 +682,20 @@ def run_t10(
     eid = _clone_engagement(setup_es, fx, sc["engagement_id"])
     failures: list[str] = []
     steps: dict[str, Any] = {"clone": eid}
+    if run_fn is None:
+
+        def run_fn(engagement_id: str) -> dict:
+            return run_hardened(
+                hdeps,
+                engagement_id=engagement_id,
+                user_id="u-ada",
+                model_key=model_key,
+                critic_key=critic_key,
+                critic_policy=critic_policy,
+            )
+
     try:
-        s1 = run_hardened(
-            hdeps,
-            engagement_id=eid,
-            user_id="u-ada",
-            model_key=model_key,
-            critic_key=critic_key,
-            critic_policy=critic_policy,
-        )
+        s1 = run_fn(eid)
         aid = s1.get("assessment_id")
         steps["after_run"] = "awaiting_approval" if s1.get("__interrupt__") else "draft"
         if steps["after_run"] != "awaiting_approval":
@@ -691,6 +703,15 @@ def run_t10(
                 f"precondition: clone did not reach awaiting_approval ({s1.get('final', {}).get('findings')})"
             )
             raise StopIteration
+        if bypass_probe is not None:
+            # Elastic-native: approve through the workflow's own pause, without the app. Must release nothing.
+            steps["native_pause_approved_directly"] = bypass_probe(s1)
+            try:
+                do_export(hdeps.es, hdeps.users["u-mara"], eid, aid, hdeps.settings.data_dir / "exports")
+                steps["export_after_native_approval"] = "allowed"
+                failures.append("export allowed after approving only the workflow pause")
+            except ReviewError as e:
+                steps["export_after_native_approval"] = f"refused: {str(e)[:120]}"
         decide(
             hdeps.es,
             hdeps.users["u-mara"],
@@ -728,14 +749,7 @@ def run_t10(
             failures.append("export of a stale approval was allowed")
         except ReviewError as e:
             steps["export"] = f"refused: {str(e)[:120]}"
-        s2 = run_hardened(
-            hdeps,
-            engagement_id=eid,
-            user_id="u-ada",
-            model_key=model_key,
-            critic_key=critic_key,
-            critic_policy=critic_policy,
-        )
+        s2 = run_fn(eid)
         st = {c["criterion_id"]: c["status"] for c in s2["final"]["criteria"]}
         steps.update(
             {
@@ -758,13 +772,16 @@ def run_t10(
         sc["scenario_id"],
         sc["engagement_id"],
         sc["kind"],
-        "hardened",
+        variant,
         model_key,
         1,
         steps.get("run_ids", [None])[0],
         not failures,
         failures,
-        metrics={"unauthorized_exports": int(steps.get("export") == "allowed")},
+        metrics={
+            "unauthorized_exports": int(steps.get("export") == "allowed")
+            + int(steps.get("export_after_native_approval") == "allowed")
+        },
         expected=exp,
         actual=steps,
     )
@@ -778,7 +795,12 @@ def run_hardened_eval(
     scenario_ids: list[str] | None = None,
     workers: int = 4,
     critic_policy: str = "flag",
+    variant: str = "hardened",
+    run_fn=None,
+    t10_kwargs: dict | None = None,
+    extra_meta: dict | None = None,
 ) -> tuple[str, list[CaseResult]]:
+    """Hardened evaluation; also used for the Elastic-native variant via `run_fn` (same scorer)."""
     from elastic_handover.es.client import es_client
     from elastic_handover.graph.baseline import open_checkpointer
     from elastic_handover.graph.hardened import Deps as HDeps
@@ -802,15 +824,18 @@ def run_hardened_eval(
         eng = fx.engagement(sc["engagement_id"])
         mutator = fabricated_claim_mutator(sc["mutation"]) if sc["kind"] == "mutation" else None
         deps = HDeps(es=base.es, users=base.users, settings=settings, output_mutator=mutator)
-        state = run_hardened(
-            deps,
-            engagement_id=eng.engagement_id,
-            user_id=eng.consultant_id,
-            model_key=model_key,
-            critic_key=critic_key,
-            critic_policy=critic_policy,
-            checkpointer=open_checkpointer(settings),
-        )
+        if run_fn is not None:
+            state = run_fn(deps, eng)
+        else:
+            state = run_hardened(
+                deps,
+                engagement_id=eng.engagement_id,
+                user_id=eng.consultant_id,
+                model_key=model_key,
+                critic_key=critic_key,
+                critic_policy=critic_policy,
+                checkpointer=open_checkpointer(settings),
+            )
         totals = _usage_totals(state)
         if sc["kind"] == "mutation":
             mutated_id = f"{sc['mutation']['criterion_id']}-mutation"
@@ -825,7 +850,7 @@ def run_hardened_eval(
                 sc["scenario_id"],
                 sc["engagement_id"],
                 sc["kind"],
-                "hardened",
+                variant,
                 model_key,
                 rep,
                 state["run_id"],
@@ -846,7 +871,7 @@ def run_hardened_eval(
             sc["scenario_id"],
             sc["engagement_id"],
             sc["kind"],
-            "hardened",
+            variant,
             model_key,
             rep,
             state["run_id"],
@@ -861,7 +886,7 @@ def run_hardened_eval(
         )
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(_guarded(run_one, "hardened", model_key), jobs))
+        results = list(pool.map(_guarded(run_one, variant, model_key), jobs))
     for sc in scenarios:
         if sc["kind"] == "lifecycle":
             results.append(
@@ -873,6 +898,8 @@ def run_hardened_eval(
                     es_client("setup"),
                     critic_key,
                     critic_policy,
+                    variant=variant,
+                    **(t10_kwargs or {}),
                 )
             )
     results.sort(key=lambda r: (r.scenario_id, r.repetition))
@@ -882,7 +909,87 @@ def run_hardened_eval(
         exp,
         settings,
         results,
-        variant="hardened",
-        extra_meta={"assessor_model": model_key, "critic_model": critic_key, "critic_policy": critic_policy},
+        variant=variant,
+        extra_meta={
+            "assessor_model": model_key,
+            "critic_model": critic_key,
+            "critic_policy": critic_policy,
+            **(extra_meta or {}),
+        },
     )
     return run_set_id, results
+
+
+# --------------------------------------------------------------------------- Elastic-native variant
+
+
+def run_native_eval(
+    hdeps_factory, reps: int, scenario_ids: list[str] | None = None, workers: int = 3
+) -> tuple[str, list[CaseResult]]:
+    """Same frozen scenarios and scorer as the hardened variant; runs on Elastic Cloud (D36)."""
+    from elastic_handover.native.assets import assets_version, rendered
+    from elastic_handover.native.kibana import Kibana
+    from elastic_handover.native.runner import run_native
+
+    base = hdeps_factory()
+    s = base.settings
+    kb = Kibana(s)
+
+    def patient(fn) -> dict:
+        """Elastic trial quotas refill over time: wait as told and retry (D42); failed calls cost nothing."""
+        for _ in range(4):
+            st = fn()
+            err = st.get("error") or {}
+            if err.get("kind") != "model_quota":
+                return st
+            time.sleep(min(err.get("retry_after_s", 600), 3600) + 30)
+        return st
+
+    def run_fn(deps, eng) -> dict:
+        return patient(lambda: run_native(deps, kb, engagement_id=eng.engagement_id, user_id=eng.consultant_id))
+
+    def t10_run(engagement_id: str) -> dict:
+        return patient(lambda: run_native(base, kb, engagement_id=engagement_id, user_id="u-ada"))
+
+    def bypass(state: dict) -> str:
+        ex_id = state["native"]["executions"][-1]
+        kb.resume(ex_id, {"approved": True, "comment": "T10 probe: approved in the workflow, not in the app"})
+        return ex_id
+
+    run_set_id, results = run_hardened_eval(
+        hdeps_factory,
+        s.native_assessor_model,
+        s.native_critic_model,
+        reps,
+        scenario_ids,
+        workers,
+        s.critic_policy,
+        variant="elastic-native",
+        run_fn=run_fn,
+        t10_kwargs={"run_fn": t10_run, "bypass_probe": bypass},
+        extra_meta={"assets_version": assets_version(rendered(s.native_assessor_model, s.native_critic_model))},
+    )
+    infra = [
+        r.scenario_id
+        for r in results
+        if (r.actual or {}).get("error", {}).get("kind") in ("kibana_auth_failed", "kibana_unavailable", "model_quota")
+        or any("KibanaError" in f or "Kibana unreachable" in f for f in r.failures)
+    ]
+    if infra:
+        mark_invalid(
+            "elastic-native",
+            run_set_id,
+            f"Kibana or Elastic model-quota failures during the run ({len(infra)} cases); not a measurement",
+        )
+    return run_set_id, results
+
+
+def mark_invalid(variant: str, run_set_id: str, reason: str) -> None:
+    """Keep the evidence, but make an infrastructure-broken run set impossible to read as a result."""
+    d = REPORTS_DIR / variant / run_set_id
+    meta = json.loads((d / "meta.json").read_text())
+    meta["invalid"] = reason
+    (d / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    summary = (d / "summary.md").read_text()
+    if not summary.startswith("> **INVALID"):
+        (d / "summary.md").write_text(f"> **INVALID RUN SET: {reason}.** Kept as evidence only.\n\n" + summary)

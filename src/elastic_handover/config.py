@@ -7,6 +7,7 @@ Two profiles share all business logic and fixtures (PROJECT.md §16):
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -44,6 +45,9 @@ class Settings(BaseSettings):
     es_cloud_id: str | None = Field(None, validation_alias="EHR_ES_CLOUD_ID")
     es_api_key: SecretStr | None = Field(None, validation_alias="EHR_ES_API_KEY")
     es_setup_api_key: SecretStr | None = Field(None, validation_alias="EHR_ES_SETUP_API_KEY")
+    # Elastic-native variant (Phase 6): Kibana API key with the ehr_native role; URL derived from the Cloud ID if unset
+    kibana_api_key: SecretStr | None = Field(None, validation_alias="EHR_KIBANA_API_KEY")
+    cloud_kibana_url: str | None = Field(None, validation_alias="EHR_CLOUD_KIBANA_URL")
 
     # model providers (used from Phase 2)
     anthropic_api_key: SecretStr | None = Field(
@@ -69,6 +73,9 @@ class Settings(BaseSettings):
     )
     # flag: critic-only concerns mark a claim disputed for the reviewer; remove: drop it (D30)
     critic_policy: Literal["flag", "remove"] = Field("flag", validation_alias="EHR_CRITIC_POLICY")
+    # Elastic-native variant: Elastic-hosted models (llm.MODELS keys), different providers (D5, D33)
+    native_assessor_model: str = Field("claude-sonnet-5@elastic", validation_alias="EHR_NATIVE_ASSESSOR_MODEL")
+    native_critic_model: str = Field("glm-5.3@elastic", validation_alias="EHR_NATIVE_CRITIC_MODEL")
     export_dir_name: str = "exports"
 
     @property
@@ -90,6 +97,22 @@ class Settings(BaseSettings):
         if not self.es_url or not self.es_url.startswith("https://"):
             raise ConfigError("cloud profile needs EHR_ES_CLOUD_ID or an https:// EHR_ES_URL")
         return {"hosts": [self.es_url], "api_key": key.get_secret_value()}
+
+    def kibana_connection(self) -> tuple[str, str]:
+        """(base URL, API key) for the Elastic-native variant. Cloud profile only."""
+        if self.profile != "cloud":
+            raise ConfigError("the Elastic-native variant runs against Elastic Cloud; set EHR_PROFILE=cloud")
+        if self.kibana_api_key is None:
+            raise ConfigError("EHR_KIBANA_API_KEY not set (create it from schemas/elasticsearch/native-role.json)")
+        url = self.cloud_kibana_url
+        if not url and self.es_cloud_id:
+            # Cloud ID = "<name>:" + base64("<host>[:port]$<es uuid>$<kibana uuid>")
+            host, _es, kb = [*base64.b64decode(self.es_cloud_id.split(":", 1)[1]).decode().split("$"), "", ""][:3]
+            if kb:
+                url = f"https://{kb}.{host.split(':')[0]}"
+        if not url or not url.startswith("https://"):
+            raise ConfigError("cannot derive the Kibana URL; set EHR_CLOUD_KIBANA_URL")
+        return url.rstrip("/"), self.kibana_api_key.get_secret_value()
 
 
 @lru_cache

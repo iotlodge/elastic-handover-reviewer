@@ -1,0 +1,49 @@
+{
+  "description": "ehr-cloud-submissions final pipeline: stamp author, hash content, enforce scope rules.",
+  "_meta": {
+    "synthetic_demo": true
+  },
+  "processors": [
+    {
+      "set_security_user": {
+        "field": "_who",
+        "properties": [
+          "username"
+        ]
+      }
+    },
+    {
+      "json": {
+        "field": "facts_json",
+        "target_field": "facts",
+        "if": "ctx.facts_json != null"
+      }
+    },
+    {
+      "remove": {
+        "field": "facts_json",
+        "ignore_missing": true
+      }
+    },
+    {
+      "script": {
+        "tag": "ehr-submission_rules",
+        "lang": "painless",
+        "source": "// New evidence versions submitted in the cloud walkthrough (index.final_pipeline of\n// ehr-cloud-submissions). Mirrors ingest.py: scope and identity are server-assigned, versions are\n// immutable (create-only id = version_id), content hash computed here. Conflict resolutions are not\n// accepted here (they need the delivery-lead rule of ingest.py); use the app for those.\nString who = ctx._who == null ? null : ctx._who.username;\nctx.remove('_who');\nif (who == null) { throw new IllegalArgumentException('no authenticated user'); }\nfor (def f : ['artifact_id', 'version', 'engagement_id', 'team_id', 'customer_id', 'evidence_type', 'authority', 'title', 'content', 'effective_at']) {\n  if (ctx[f] == null || ctx[f].toString().trim().isEmpty()) { throw new IllegalArgumentException(f + ' is required'); }\n}\nif (!params.allowed_customers.contains(ctx.customer_id)) { throw new IllegalArgumentException('customer ' + ctx.customer_id + ' is not open to the cloud walkthrough'); }\nif (!ctx.artifact_id.startsWith(ctx.engagement_id + '-')) { throw new IllegalArgumentException('artifact_id must start with the engagement id'); }\nif (ctx.evidence_type == 'resolution') { throw new IllegalArgumentException('conflict resolutions cannot be submitted in the cloud walkthrough'); }\nif (!['authoritative', 'informal'].contains(ctx.authority)) { throw new IllegalArgumentException('authority must be authoritative or informal'); }\nint v = ((Number) ctx.version).intValue();\nif (v < 2) { throw new IllegalArgumentException('submitted evidence must be a new version (2 or higher)'); }\nctx.version = v;\nctx.version_id = ctx.artifact_id + '@' + v;\nif (ctx._id != ctx.version_id) { throw new IllegalArgumentException('document id must be the version id ' + ctx.version_id); }\nZonedDateTime.parse(ctx.effective_at);\nctx.author_id = who;\nctx.content_format = 'markdown';\nctx.content_hash = 'sha256:' + ctx.content.sha256();\nctx.availability = 'available';\nctx.status = 'current';\nctx.supersedes = ctx.artifact_id + '@' + (v - 1);\nctx.sections = [];\nif (ctx.facts == null) { ctx.facts = []; }\nctx.source_system = 'cloud-walkthrough';\nctx.synthetic = true;\n",
+        "params": {
+          "allowed_customers": [
+            "C-HALV",
+            "C-BRWT",
+            "C-KEST"
+          ]
+        }
+      }
+    },
+    {
+      "set": {
+        "field": "recorded_at",
+        "value": "{{{_ingest.timestamp}}}"
+      }
+    }
+  ]
+}

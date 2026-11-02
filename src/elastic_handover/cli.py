@@ -229,11 +229,25 @@ def _hdeps():
     return HDeps(es=d.es, users=d.users, settings=d.settings)
 
 
+def resume_run(d, run_id: str, assessment_id: str) -> dict:
+    """Wake the paused run of whichever variant produced the assessment."""
+    from elastic_handover.es.indices import alias
+
+    variant = d.es.get(index=alias("assessments"), id=assessment_id)["_source"]["payload"].get("variant")
+    if variant == "elastic-native":
+        from elastic_handover.native.runner import resume_native
+
+        return resume_native(d, run_id)
+    from elastic_handover.graph.hardened import resume_hardened
+
+    return resume_hardened(d, run_id)
+
+
 @app.command()
 def assess(
     engagement_id: str,
     as_user: Annotated[str, typer.Option("--as", help="synthetic demo identity, e.g. u-ada")],
-    variant: Annotated[str, typer.Option(help="baseline | hardened")] = "hardened",
+    variant: Annotated[str, typer.Option(help="baseline | hardened | elastic-native")] = "hardened",
     model: Annotated[str | None, typer.Option(help="assessor model key (elastic_handover.llm.MODELS)")] = None,
     critic: Annotated[
         str | None, typer.Option(help="critic model for this run, e.g. gpt-5.4-mini (allow-listed)")
@@ -245,12 +259,20 @@ def assess(
             from elastic_handover.graph.baseline import run_baseline
 
             state = run_baseline(_deps(), engagement_id=engagement_id, user_id=as_user, model_key=model)
-        else:
+        elif variant == "elastic-native":
+            from elastic_handover.native.runner import run_native
+
+            if model or critic:
+                _fail("elastic-native models are set by EHR_NATIVE_ASSESSOR_MODEL / EHR_NATIVE_CRITIC_MODEL")
+            state = run_native(_hdeps(), engagement_id=engagement_id, user_id=as_user)
+        elif variant == "hardened":
             from elastic_handover.graph.hardened import run_hardened
 
             state = run_hardened(
                 _hdeps(), engagement_id=engagement_id, user_id=as_user, model_key=model, critic_key=critic
             )
+        else:
+            _fail(f"unknown variant {variant!r}")
     except (PermissionError, ConfigError) as exc:
         _fail(str(exc))
     if state.get("error"):
@@ -260,6 +282,7 @@ def assess(
         "run_id": state["run_id"],
         "assessment_id": state.get("assessment_id"),
         "variant": variant,
+        **({"workflow_executions": state["native"]["executions"]} if state.get("native") else {}),
         "cost_usd": round(sum(u.get("cost_usd") or 0 for u in usage), 6),
         "model_calls": [f"{u.get('role', 'assessor')}:{u['model_key']}" for u in usage],
     }
@@ -294,7 +317,6 @@ def review(
     ] = None,
 ) -> None:
     """Record a delivery-lead decision (server-side checks), then wake the paused run."""
-    from elastic_handover.graph.hardened import resume_hardened
     from elastic_handover.review import ReviewError, decide
 
     d = _hdeps()
@@ -312,7 +334,7 @@ def review(
         )
     except (ReviewError, KeyError) as exc:
         _fail(f"refused: {exc}")
-    state = resume_hardened(d, rec["run_id"]) if rec["from_lifecycle"] == "awaiting_approval" else {}
+    state = resume_run(d, rec["run_id"], assessment_id) if rec["from_lifecycle"] == "awaiting_approval" else {}
     typer.echo(
         json.dumps(
             {
@@ -415,6 +437,157 @@ def eval_hardened(
     typer.echo(
         f"{run_set_id}: {passed} passed, {len(results) - passed} failed -> reports/hardened/{run_set_id}/summary.md"
     )
+
+
+@app.command("eval-native")
+def eval_native(
+    reps: Annotated[int, typer.Option(help="repetitions for model-dependent cases")] = 3,
+    scenarios: Annotated[str | None, typer.Option(help="comma-separated scenario ids (default: all)")] = None,
+    workers: int = 3,
+) -> None:
+    """Run the frozen scenarios against the Elastic-native variant (Elastic Cloud; Elastic-hosted models)."""
+    from elastic_handover.evaluation import run_native_eval
+
+    run_set_id, results = run_native_eval(
+        _hdeps, reps, [x.strip() for x in scenarios.split(",")] if scenarios else None, workers
+    )
+    passed = sum(1 for r in results if r.passed)
+    typer.echo(
+        f"{run_set_id}: {passed} passed, {len(results) - passed} failed "
+        f"-> reports/elastic-native/{run_set_id}/summary.md"
+    )
+
+
+@app.command("native-render")
+def native_render() -> None:
+    """Write the Agent Builder agents and the workflow to variants/elastic-native/ (no network)."""
+    from elastic_handover.native.assets import ASSETS_DIR, assets_version, rendered
+
+    s = get_settings()
+    files = rendered(s.native_assessor_model, s.native_critic_model)
+    for rel, text in files.items():
+        (ASSETS_DIR / rel).parent.mkdir(parents=True, exist_ok=True)
+        (ASSETS_DIR / rel).write_text(text)
+    typer.echo(json.dumps({"assets_version": assets_version(files), "files": sorted(files)}, indent=2))
+
+
+@app.command("native-deploy")
+def native_deploy() -> None:
+    """Create or update the agents and the workflow on Elastic Cloud (idempotent; ehr_native key)."""
+    from elastic_handover.native.assets import WORKFLOW_ID, agents, assets_version, rendered
+    from elastic_handover.native.kibana import Kibana, KibanaError
+
+    s = get_settings()
+    try:
+        kb = Kibana(s)
+        files = rendered(s.native_assessor_model, s.native_critic_model)
+        result = {a["id"]: kb.upsert_agent(a) for a in agents()}
+        result[WORKFLOW_ID] = kb.upsert_workflow(WORKFLOW_ID, files[f"workflows/{WORKFLOW_ID}.yaml"])
+    except (ConfigError, KibanaError, ConnectionError) as exc:
+        _fail(str(exc))
+    typer.echo(json.dumps({"assets_version": assets_version(files), "deployed": result}, indent=2))
+
+
+@app.command("cloud-render")
+def cloud_render() -> None:
+    """Write the mode 3 workflows, pipelines and tester roles to variants/elastic-native/cloud/ (no network)."""
+    from elastic_handover.native.assets import ASSETS_DIR
+    from elastic_handover.native.cloud import rendered_cloud
+
+    s = get_settings()
+    files = rendered_cloud(s.native_assessor_model, s.native_critic_model, s.clock.isoformat())
+    for rel, text in files.items():
+        (ASSETS_DIR / "cloud" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (ASSETS_DIR / "cloud" / rel).write_text(text)
+    typer.echo(json.dumps(sorted(files), indent=2))
+
+
+@app.command("cloud-deploy")
+def cloud_deploy() -> None:
+    """Mode 3: pipelines, index templates and indices (setup key), then the four walkthrough workflows."""
+    from elastic_handover.es.client import es_client
+    from elastic_handover.native.cloud import deploy_cloud
+    from elastic_handover.native.kibana import Kibana, KibanaError
+
+    s = get_settings()
+    if s.profile != "cloud":
+        _fail("mode 3 deploys to Elastic Cloud; set EHR_PROFILE=cloud")
+    try:
+        out = deploy_cloud(
+            es_client("setup"), Kibana(s), s.native_assessor_model, s.native_critic_model, s.clock.isoformat()
+        )
+    except (ConfigError, KibanaError, ConnectionError) as exc:
+        _fail(str(exc))
+    typer.echo(json.dumps(out, indent=2))
+
+
+@app.command("cloud-reset")
+def cloud_reset(yes: Annotated[bool, typer.Option("--yes-delete-walkthrough-records")] = False) -> None:
+    """Mode 3: delete walkthrough records (cloud assessments, decisions, exports, submitted evidence) only."""
+    from elastic_handover.es.client import es_client
+    from elastic_handover.native.cloud import reset_walkthrough
+
+    if not yes:
+        _fail("refusing: pass --yes-delete-walkthrough-records (seeded demo data is not touched)")
+    typer.echo(json.dumps(reset_walkthrough(es_client("setup")), indent=2))
+
+
+@app.command("native-check")
+def native_check() -> None:
+    """Elastic-native prerequisites: Kibana reachable, models provisioned, agents tool-less, key least-privilege."""
+    from elasticsearch import Elasticsearch
+
+    from elastic_handover.llm import get_spec
+    from elastic_handover.native.assets import ASSESSOR_AGENT, CRITIC_AGENT, WORKFLOW_ID, rendered
+    from elastic_handover.native.kibana import Kibana, KibanaError
+
+    s = get_settings()
+    try:
+        kb = Kibana(s)
+        _, key = s.kibana_connection()
+        es = Elasticsearch(cloud_id=s.es_cloud_id, api_key=key, request_timeout=30) if s.es_cloud_id else None
+        have = {e["inference_id"] for e in es.inference.get(inference_id="_all")["endpoints"]} if es else set()
+        models = {m: get_spec(m).model_id in have for m in (s.native_assessor_model, s.native_critic_model)}
+        deployed = {}
+        for aid in (ASSESSOR_AGENT, CRITIC_AGENT):
+            try:
+                a = kb.get_agent(aid)["configuration"]
+                deployed[aid] = {
+                    "tools": a.get("tools"),
+                    "elastic_capabilities": a.get("enable_elastic_capabilities"),
+                }
+            except KibanaError as e:
+                deployed[aid] = f"missing ({e.status})"
+        try:
+            wf = kb.get_workflow(WORKFLOW_ID)
+            want = rendered(s.native_assessor_model, s.native_critic_model)[f"workflows/{WORKFLOW_ID}.yaml"]
+            deployed[WORKFLOW_ID] = "matches this code revision" if wf.get("yaml") == want else "out of date"
+        except KibanaError as e:
+            deployed[WORKFLOW_ID] = f"missing ({e.status})"
+        priv = (
+            es.security.has_privileges(
+                index=[{"names": ["ehr-artifacts", "ehr-reviews"], "privileges": ["read", "index", "delete"]}],
+                cluster=["manage_index_templates", "manage_inference", "manage_security"],
+            )
+            if es
+            else {}
+        )
+    except (ConfigError, KibanaError, ConnectionError) as exc:
+        _fail(str(exc))
+    except Exception as exc:  # e.g. elasticsearch AuthenticationException for a revoked key
+        _fail(f"Elastic Cloud check failed: {type(exc).__name__}: {str(exc)[:200]}")
+    out = {"models_provisioned": models, "assets": deployed}
+    if priv:
+        out["native_key"] = {
+            "artifacts_read": priv["index"]["ehr-artifacts"]["read"],
+            "artifacts_write": priv["index"]["ehr-artifacts"]["index"] or priv["index"]["ehr-artifacts"]["delete"],
+            "reviews_access": any(priv["index"]["ehr-reviews"].values()),
+            "cluster_admin": any(priv["cluster"].values()),
+        }
+    typer.echo(json.dumps(out, indent=2))
+    k = out.get("native_key", {})
+    if not all(models.values()) or k.get("artifacts_write") or k.get("reviews_access") or k.get("cluster_admin"):
+        _fail("elastic-native prerequisites not met (see above)")
 
 
 @app.command()
