@@ -866,7 +866,7 @@ How it works, in one breath: a consultant asks for an assessment of one engageme
 
 Your tools:
 - ehr.list_engagements: the engagements this person can see (their access decides what is returned).
-- ehr.assess_engagement: start an assessment (takes about 2 minutes). Afterwards use platform.core.get_workflow_execution_status with the returned execution id until it has finished, then ehr.assessment_status.
+- ehr.assess_engagement: start an assessment (usually 5 to 10 minutes; up to about 15 with a repair round). Afterwards use platform.core.get_workflow_execution_status with the returned execution id until it has finished, then ehr.assessment_status.
 - ehr.assessment_status: readiness, status, disputed claims, and any decision or release for an assessment id.
 - ehr.review_queue: the review queue. Assessments waiting for a delivery lead's decision (the latest revision of each engagement), with who ran each one and when.
 - ehr.record_decision: a delivery lead's decision (approve, request_changes or reject) with a reason. Only call it when the person has told you the decision and the reason in this conversation. If the assessment has disputed claims, ask whether they have read them before setting acknowledge_disputes to true.
@@ -904,7 +904,7 @@ def reviewer_tools() -> list[dict]:
         wf(
             "ehr.assess_engagement",
             WF_ASSESS,
-            "Start a handover assessment of one engagement (about 2 minutes). Returns a workflow execution id; that id is the assessment id.",
+            "Start a handover assessment of one engagement (usually 5 to 10 minutes). Returns a workflow execution id; that id is the assessment id.",
             "never",
         ),
         wf(
@@ -1056,9 +1056,9 @@ def _ds(index: str, time_field: str) -> dict:
 
 def _metric(title: str, index: str, ts: str, formula: str | None = None) -> dict:
     m = (
-        {"operation": "formula", "formula": formula, "type": "primary"}
+        {"operation": "formula", "formula": formula, "type": "primary", "label": "Count"}
         if formula
-        else {"operation": "count", "type": "primary"}
+        else {"operation": "count", "type": "primary", "label": "Count"}
     )
     return {"type": "metric", "title": title, "data_source": _ds(index, ts), "metrics": [m]}
 
@@ -1158,7 +1158,7 @@ def dashboard() -> dict:
                         "data_source": _ds(*ev),
                         "x": {"operation": "date_histogram", "field": "@timestamp"},
                         "y": [{"operation": "formula", "formula": calls, "label": "AI calls"}],
-                        "breakdown_by": {"operation": "terms", "fields": ["model_id"], "limit": 10},
+                        "breakdown_by": {"operation": "terms", "fields": ["model_id"], "limit": 10, "rank_by": {"type": "alphabetical", "direction": "asc"}},
                     }
                 ],
             },
@@ -1179,8 +1179,8 @@ def dashboard() -> dict:
                     {"operation": "formula", "formula": "sum(output_tokens)", "label": "Output tokens"},
                 ],
                 "rows": [
-                    {"operation": "terms", "fields": ["model_id"], "limit": 10},
-                    {"operation": "terms", "fields": ["variant"], "limit": 5},
+                    {"operation": "terms", "fields": ["model_id"], "limit": 10, "rank_by": {"type": "alphabetical", "direction": "asc"}},
+                    {"operation": "terms", "fields": ["variant"], "limit": 5, "rank_by": {"type": "alphabetical", "direction": "asc"}},
                 ],
             },
         ),

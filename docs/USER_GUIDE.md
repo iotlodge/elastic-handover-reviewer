@@ -25,7 +25,7 @@ Nothing is released unless a delivery lead approves it, and nothing changes once
 | Statements checked | Yes: automatic quote checks (failures removed), plus an independent AI checker whose doubts are shown to you as *disputed* | Yes, the same checks | No, only recorded |
 | Human approval and export | Yes | Yes, the same screens and rules | No |
 | AI models | Small paid models (Claude Haiku, GPT-5.4 nano/mini) | Models hosted by Elastic (Claude Sonnet 5 drafts, GLM 5.3 checks) | Claude Haiku |
-| Typical time and cost per assessment | about 1 minute, about 1 cent (about 3 cents with the stronger checker) | about 2 minutes, about 34 cents (longer when a backup model stands in) | under 30 seconds, about half a cent |
+| Typical time and cost per assessment | about 1 minute, about 1 cent (about 3 cents with the stronger checker) | about 5–8 minutes, about 55–70 cents in the cloud walkthrough (longer with a repair round or a backup model) | under 30 seconds, about half a cent |
 
 **Trying it without installing anything?** Use the [cloud walkthrough](CLOUD_WALKTHROUGH.md): it runs entirely in Kibana, with a chat assistant as the front door.
 

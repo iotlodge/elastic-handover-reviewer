@@ -2,7 +2,7 @@
 
 **An evidence-checked "ready for handover?" review for Elastic Professional Services teams. AI does the preparation; a delivery lead makes the decision.**
 
-> Status: Phases 1–5 complete. Phase 6 (Elastic Cloud and the Elastic-native variant) is built and running on an Elastic Cloud deployment, including a no-install walkthrough in Kibana. Its evaluation and the invited-tester acceptance are in progress. Everything here uses **synthetic, fictional data**. No customer readiness is certified.
+> Status: Phases 1–5 complete. Phase 6 (Elastic Cloud and the Elastic-native variant) is built and running on an Elastic Cloud deployment, including a no-install walkthrough in Kibana. The invited-tester acceptance test **passed on 2026-11-03** ([results](docs/EVALUATION.md#cloud-walkthrough-acceptance-test-2026-11-03)); the frozen-scenario evaluation of the Elastic-native variant is pending. Everything here uses **synthetic, fictional data**. No customer readiness is certified.
 
 ## Start here
 
@@ -86,6 +86,10 @@ All figures use the selected model (Claude Haiku 5.5), three repetitions per tes
 
 ![The delivery lead's review screen: claims the independent checker doubts are shown, with its reason, before the decision](docs/images/06-disputed-claims.jpg)
 
+**On Elastic Cloud, with nothing installed**, the same review runs as Kibana workflows. It passed its acceptance test on 2026-11-03 with two tester logins: a consultant assessed, a different delivery lead approved and released, and Elasticsearch refused a stale approval ([results](docs/EVALUATION.md#cloud-walkthrough-acceptance-test-2026-11-03)). Every run is visible step by step:
+
+![A cloud assessment in Kibana Workflows: each step with its time, the two AI steps with their tokens, run by the tester's consultant login](docs/images/cloud-assessment-execution.png)
+
 ## The variants
 
 | Variant | What it is | Status | Use it for |
@@ -122,7 +126,7 @@ VARIANT=baseline ./dev.sh assess ENG-HALV-001
 
 # Elastic-native (needs EHR_PROFILE=cloud and the three Elastic Cloud keys; see docs/OPERATIONS.md)
 ./dev.sh native-deploy                                # agents + workflow on Elastic Cloud, then checks
-VARIANT=elastic-native ./dev.sh assess ENG-HALV-001   # mode 2: about 2 minutes, about $0.34, same review commands
+VARIANT=elastic-native ./dev.sh assess ENG-HALV-001   # mode 2: a few minutes, about $0.35–0.70, same review commands
 uv run ehr cloud-deploy                               # mode 3: everything a tester uses inside Kibana
 ```
 
@@ -205,10 +209,10 @@ tests/                     unit and integration tests (AI calls stubbed; no cost
 - Checking that a quote exists does not prove that it supports the claim. An independent AI judge scored meaning, and different judges disagree noticeably (about 50% vs 71% fully supported for the same packs), so a human spot check is required and still **pending**. Judge scores never decide a release.
 - **Elastic Cloud:**
   - Both variants run on an Elastic Cloud trial deployment (9.5.5).
-  - The Elastic-native variant uses Elastic-hosted models: Claude Sonnet 5 and GLM 5.3. An assessment costs about $0.34 and takes about 2 minutes, against about $0.01 and 1 minute for the primary variant.
+  - The Elastic-native variant uses Elastic-hosted models: Claude Sonnet 5 and GLM 5.3. An assessment costs about $0.55–0.70 and takes about 5–8 minutes (measured in the acceptance test; about $1.34 and 13 minutes with a repair round), against about $0.01 and 1 minute for the primary variant. The independent checker (GLM 5.3) takes most of that time: it reasons for 3–7 minutes.
   - Kibana stops any single AI answer after 5 minutes, and the trial limits how much each model can be used per hour (D39, D42). In the cloud walkthrough, a refused model hands over to a backup automatically: Claude Sonnet 4.5 or Kimi K3 for drafting, GLM 5.2 for checking (D43).
 - **Elastic-native evaluation:** two evaluation attempts were stopped by infrastructure, a revoked key and the trial quota. Both are kept, marked **invalid**. A clean run is pending. Every case in them that received both AI answers passed.
 - **Cloud walkthrough (mode 3):**
   - The checks run as Elasticsearch rules. They are proven identical to the Python checks by a parity test.
   - Approval is enforced by Elasticsearch roles. A delivery lead with Dev Tools access could still write a decision directly; Elasticsearch stamps their name on it and re-checks it at release.
-  - The acceptance test (an invited tester completes the walkthrough) is **in progress**.
+  - The acceptance test **passed** on 2026-11-03: Parts 1–3 completed with the two tester logins, with nothing installed and no model keys. The tester was the project owner; an Elastic reviewer completing it independently is the remaining confirmation.

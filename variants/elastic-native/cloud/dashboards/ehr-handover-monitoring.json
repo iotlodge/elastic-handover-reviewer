@@ -40,7 +40,8 @@
         "metrics": [
           {
             "operation": "count",
-            "type": "primary"
+            "type": "primary",
+            "label": "Count"
           }
         ]
       }
@@ -65,7 +66,8 @@
           {
             "operation": "formula",
             "formula": "count(kql='lifecycle : \"awaiting_approval\"')",
-            "type": "primary"
+            "type": "primary",
+            "label": "Count"
           }
         ]
       }
@@ -90,7 +92,8 @@
           {
             "operation": "formula",
             "formula": "count(kql='lifecycle : \"draft\"')",
-            "type": "primary"
+            "type": "primary",
+            "label": "Count"
           }
         ]
       }
@@ -115,7 +118,8 @@
           {
             "operation": "formula",
             "formula": "count(kql='kind : \"decision\"')",
-            "type": "primary"
+            "type": "primary",
+            "label": "Count"
           }
         ]
       }
@@ -140,7 +144,8 @@
           {
             "operation": "formula",
             "formula": "count(kql='kind : \"export\"')",
-            "type": "primary"
+            "type": "primary",
+            "label": "Count"
           }
         ]
       }
@@ -343,7 +348,11 @@
               "fields": [
                 "model_id"
               ],
-              "limit": 10
+              "limit": 10,
+              "rank_by": {
+                "type": "alphabetical",
+                "direction": "asc"
+              }
             }
           }
         ]
@@ -393,14 +402,22 @@
             "fields": [
               "model_id"
             ],
-            "limit": 10
+            "limit": 10,
+            "rank_by": {
+              "type": "alphabetical",
+              "direction": "asc"
+            }
           },
           {
             "operation": "terms",
             "fields": [
               "variant"
             ],
-            "limit": 5
+            "limit": 5,
+            "rank_by": {
+              "type": "alphabetical",
+              "direction": "asc"
+            }
           }
         ]
       }
